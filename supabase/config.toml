@@ -1,0 +1,7 @@
+project_id = "app-360"
+
+[db]
+port = 54322
+
+[api]
+port = 54321
