@@ -1,0 +1,22 @@
+# dependencias y builds
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# entorno y secretos
+.env
+.env.*
+!.env.example
+
+# supabase local
+supabase/.temp/
+supabase/.branches/
+
+# datos personales (PII) — no versionar
+datos/
+
+# sistema/editor
+.DS_Store
+Thumbs.db
+*.log
