@@ -6,18 +6,18 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 
 ## 1. Resumen Ejecutivo y Estado Actual
 
-- **Rama actual:** `fase/5-web-auth`
-- **Fase en curso:** **Fase 5 — Web: autenticación** (COMPLETADA, lista para merge)
-- **Siguiente fase:** **Fase 6 — Web: administración** (Rama: `fase/6-web-admin`)
-- **Orquestador actual:** Gemini 3.8 High (Antigravity Main Developer Agent)
-- **Subagentes configurados:** Coder (`flash` / Medium), Reviewer (`flash` / Medium), Micro-tareas/Docs (`flash_lite` / Low).
+- **Rama actual:** `fase/6-web-admin`
+- **Fase en curso:** **Fase 6 — Web: administración** (COMPLETADA, revisada y lista para merge)
+- **Siguiente fase:** **Fase 7 — Web: evaluación** (Rama sugerida: `fase/7-web-evaluacion`)
+- **Orquestador actual:** DeepSeek V4.1 Flash High (OpenCode Main Developer Agent)
+- **Subagentes configurados:** Coder (DeepSeek V4.1 Flash / Default), Reviewer (DeepSeek V4.1 Flash / Default).
 - **Entorno verificado:**
   - Windows + PowerShell / Cygwin bash (`npm.cmd` / `npx.cmd`).
-  - Pruebas vitest en `apps/web`: 25/25 superadas (6 suites: api, AuthProvider, guards, Login, ChangePassword, App).
+  - Pruebas vitest en `apps/web`: 56/56 superadas (10 suites: api, admin, AuthProvider, guards, Login, ChangePassword, App, Teams, Participants, Import).
   - Pruebas vitest en `apps/api`: 33/33 superadas (7 suites: env, health, cors, auth, me, importer, admin).
   - Pruebas vitest en `packages/shared`: 30/30 superadas (4 suites).
-  - Total pruebas unitarias/integración en el monorepo: **88/88 PASS**.
-  - Verificación global: `typecheck`, `lint` (eslint + prettier) y `test` en verde.
+  - Total pruebas unitarias/integración en el monorepo: **119/119 PASS**.
+  - Verificación global: `typecheck`, `lint` (eslint + prettier) y `test` en verde (`npm run verify` → EXIT=0).
   - Build de frontend: `vite build` genera paquete optimizado en `apps/web/dist` sin errores.
   - Docker: `docker build -f apps/api/Dockerfile .` compila con éxito y el contenedor responde `GET /health` -> 200 `{"status":"ok"}`.
   - Supabase local en Docker (PostgreSQL 17.11): 37/37 pgTAP tests PASS.
@@ -34,8 +34,8 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 | **2**  | Paquete shared                 | **Completada** | Merge `093b3e1` a `main` | vitest 30/30 PASS + typecheck + build                  |
 | **3**  | API base + seed admin + Docker | **Completada** | Merge `bdb91f0` a `main` | supertest 14/14 PASS + Dockerfile smoke test           |
 | **4**  | Importación y cuentas          | **Completada** | Merge `7282065` a `main` | 19 tests vitest (importer + admin) + dryRun real PASS  |
-| **5**  | Web: autenticación             | **Completada** | Rama `fase/5-web-auth`   | 25 tests vitest (guards, auth, login, change-pwd, app) |
-| **6**  | Web: administración            | Pendiente      | —                        | Dashboard, Teams, Import UI                            |
+| **5**  | Web: autenticación             | **Completada** | Merge `50538e6` a `main` | 25 tests vitest (guards, auth, login, change-pwd, app) |
+| **6**  | Web: administración            | **Completada** | Rama `fase/6-web-admin`  | 56 tests web (Teams, Participants, Import, rutas admin) |
 | **7**  | Web: evaluación                | Pendiente      | —                        | Formulario 360°, 6 criterios                           |
 | **8**  | Resultados y exportación       | Pendiente      | —                        | Vistas SQL + exportador Excel                          |
 | **9**  | Endurecimiento y QA            | Pendiente      | —                        | Checklist de ataques e integración                     |
@@ -77,6 +77,38 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
      - Participante intentando acceder a `/admin` -> redirigido a `/equipo`.
      - Administrador -> `/admin`.
      - Logout funcional.
+
+---
+
+## 3.b Detalle de Fase 6 (Criterios y Cobertura Verificada)
+
+### Criterios de Aceptación (§H Fase 6, §G1, §G2)
+
+1. [x] **`lib/api.ts` & `api.test.ts` (7 tests):**
+   - `importParticipantsFile(file, token, { dryRun })`: POST multipart a `/api/admin/import` (con `?dryRun=1` en vista previa), cabecera `Authorization: Bearer <token>` y tipos `ImportReport/ImportSummary/ImportRowResult/RowStatus`.
+   - `resetParticipantPassword(id, token)`: POST a `/api/admin/participants/:id/reset-password`; propaga el `message`/`error` de la API como `Error` legible.
+   - `ImportApiError` conserva las `missingColumns` del 422.
+2. [x] **`lib/admin.ts` & `admin.test.ts` (9 tests):**
+   - Acceso directo a Supabase (RLS) para `listTeams`, `createTeam`, `renameTeam`, `deleteTeam`, `listParticipants` (con `teams(name)`) y `setParticipantActive`.
+   - Traducción de errores PostgREST: FK `23503` → "No se puede eliminar el equipo porque tiene participantes asignados."; unique `23505` → "Ya existe un equipo con ese nombre."
+3. [x] **`components/admin/AdminLayout.tsx`:**
+   - Shell de administración responsive (usable desde 360 px) con navegación a Equipos, Participantes e Importar, encabezado único "Panel de Administración", botón Cerrar Sesión y `Outlet`.
+4. [x] **`pages/admin/Dashboard.tsx`:**
+   - Índice del panel con resumen (equipos y participantes) y accesos a cada sección.
+5. [x] **`pages/admin/Teams.tsx` & `Teams.test.tsx` (5 tests):**
+   - CRUD de equipos; la eliminación de un equipo con miembros muestra el mensaje legible de la BD (`23503`) y el equipo **no** desaparece de la lista.
+6. [x] **`pages/admin/Participants.tsx` & `Participants.test.tsx` (3 tests):**
+   - Lista con **filtro por equipo**, estado activo/inactivo, **activar/desactivar** y **Restablecer contraseña** (con el JWT de la sesión).
+7. [x] **`pages/admin/Import.tsx` & `Import.test.tsx` (5 tests):**
+   - Flujo G1 completo: vista previa (`dryRun`) con **resumen y tabla de filas con estado y mensajes por fila**, confirmación que dispara la importación real (`dryRun:false`), y visualización de errores 422 (columnas faltantes).
+8. [x] **`App.tsx` & `App.test.tsx` (9 tests):**
+   - Rutas admin anidadas bajo `RequireAdmin`: `/admin`, `/admin/equipos`, `/admin/participantes`, `/admin/importar`; el participante sigue redirigido a `/equipo`.
+
+### Revisión independiente
+
+- **Veredicto del Reviewer:** `aprobado` (sin bloqueantes). `npm run verify` → exit 0.
+- Menores corregidos por el orquestador: mapeo `23505` (nombre de equipo duplicado) a mensaje legible + tests; aserción de la línea "Faltan columnas: …" en el 422; cobertura de `/admin/participantes` en `App.test.tsx`.
+- Menores restantes (no bloqueantes): tests adicionales de caminos de error en renombrar/eliminar/reset y test propio de `Dashboard`.
 
 ---
 
@@ -208,10 +240,10 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 
 ---
 
-## 5. Próximos Pasos (Fase 2 — Paquete shared)
+## 5. Próximos Pasos (Fase 7 — Web: evaluación)
 
-1. Merge de `fase/1-esquema-rls` a `main`.
-2. Crear rama `fase/2-shared`.
-3. TDD para `credentials.ts` (cálculo de contraseña temporal, normalización de nombres, conversión de carnet a email sintético).
-4. Implementación de `criteria.ts` (textos literales de §B).
-5. Esquemas Zod en `schemas.ts`.
+1. Merge de `fase/6-web-admin` a `main`.
+2. Crear rama `fase/7-web-evaluacion`.
+3. TDD de `pages/participant/Teammates.tsx` (RPC `get_my_teammates`, contador "X de N", compañero evaluado deshabilitado).
+4. TDD de `components/ScoreSelector.tsx` (5 descripciones literales por criterio, estado "Pendiente").
+5. TDD de `pages/participant/EvaluationForm.tsx` (envío bloqueado hasta 6/6, error `23505` → "Ya evaluaste a esta persona").
