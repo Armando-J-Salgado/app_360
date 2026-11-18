@@ -6,42 +6,68 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 
 ## 1. Resumen Ejecutivo y Estado Actual
 
-- **Rama actual:** `fase/3-api-base`
-- **Fase en curso:** **Fase 3 — API base + seed admin + Docker** (COMPLETADA, lista para merge)
-- **Siguiente fase:** **Fase 4 — Importación y cuentas** (Rama: `fase/4-importacion-cuentas`)
+- **Rama actual:** `fase/4-importacion-cuentas`
+- **Fase en curso:** **Fase 4 — Importación y cuentas** (COMPLETADA, lista para merge)
+- **Siguiente fase:** **Fase 5 — Web: autenticación** (Rama: `fase/5-web-auth`)
 - **Orquestador actual:** Gemini 3.8 High (Antigravity Main Developer Agent)
 - **Subagentes configurados:** Coder (`flash` / Medium), Reviewer (`flash` / Medium), Micro-tareas/Docs (`flash_lite` / Low).
 - **Entorno verificado:**
   - Windows + PowerShell / Cygwin bash (`npm.cmd` / `npx.cmd`).
-  - Pruebas vitest en `apps/api`: 14/14 superadas (5 suites: env, health, cors, auth, me).
+  - Pruebas vitest en `apps/api`: 33/33 superadas (7 suites: env, health, cors, auth, me, importer, admin).
   - Pruebas vitest en `packages/shared`: 30/30 superadas (4 suites).
   - Pruebas vitest en `apps/web`: 1/1 superada.
   - Verificación global: `typecheck`, `lint` (eslint + prettier) y `test` en verde.
   - Docker: `docker build -f apps/api/Dockerfile .` compila con éxito y el contenedor responde `GET /health` -> 200 `{"status":"ok"}`.
   - Supabase local en Docker (PostgreSQL 17.11): 37/37 pgTAP tests PASS.
-  - **Seguridad/PII:** `datos/` protegido y no versionado.
+  - **Seguridad/PII:** `datos/` protegido y no versionado; pruebas con fixtures sintéticas anonimizadas.
 
 ---
 
 ## 2. Mapa de Fases (según PLAN.md §H)
 
-| Fase   | Nombre                         | Estado         | Commit / Rama            | Verificación                                        |
-| ------ | ------------------------------ | -------------- | ------------------------ | --------------------------------------------------- |
-| **0**  | Monorepo y tooling             | **Completada** | Merge `77f7524` a `main` | `verify` en verde (web, api, shared)                |
-| **1**  | Esquema, RLS y pruebas de BD   | **Completada** | Merge `e1a100d` a `main` | `supabase test db` (37/37 PASS) + review verificado |
-| **2**  | Paquete shared                 | **Completada** | Merge `093b3e1` a `main` | vitest 30/30 PASS + typecheck + build               |
-| **3**  | API base + seed admin + Docker | **Completada** | Rama `fase/3-api-base`   | supertest 14/14 PASS + Dockerfile smoke test        |
-| **4**  | Importación y cuentas          | Pendiente      | —                        | Importer con fixtures anonimizadas                  |
-| **5**  | Web: autenticación             | Pendiente      | —                        | React + Supabase Auth + Guards                      |
-| **6**  | Web: administración            | Pendiente      | —                        | Dashboard, Teams, Import UI                         |
-| **7**  | Web: evaluación                | Pendiente      | —                        | Formulario 360°, 6 criterios                        |
-| **8**  | Resultados y exportación       | Pendiente      | —                        | Vistas SQL + exportador Excel                       |
-| **9**  | Endurecimiento y QA            | Pendiente      | —                        | Checklist de ataques e integración                  |
-| **10** | Despliegue                     | Pendiente      | —                        | Render Blueprint + Supabase prod                    |
+| Fase   | Nombre                         | Estado         | Commit / Rama                     | Verificación                                          |
+| ------ | ------------------------------ | -------------- | --------------------------------- | ----------------------------------------------------- |
+| **0**  | Monorepo y tooling             | **Completada** | Merge `77f7524` a `main`          | `verify` en verde (web, api, shared)                  |
+| **1**  | Esquema, RLS y pruebas de BD   | **Completada** | Merge `e1a100d` a `main`          | `supabase test db` (37/37 PASS) + review verificado   |
+| **2**  | Paquete shared                 | **Completada** | Merge `093b3e1` a `main`          | vitest 30/30 PASS + typecheck + build                 |
+| **3**  | API base + seed admin + Docker | **Completada** | Merge `bdb91f0` a `main`          | supertest 14/14 PASS + Dockerfile smoke test          |
+| **4**  | Importación y cuentas          | **Completada** | Rama `fase/4-importacion-cuentas` | 19 tests vitest (importer + admin) + dryRun real PASS |
+| **5**  | Web: autenticación             | Pendiente      | —                                 | React + Supabase Auth + Guards                        |
+| **6**  | Web: administración            | Pendiente      | —                                 | Dashboard, Teams, Import UI                           |
+| **7**  | Web: evaluación                | Pendiente      | —                                 | Formulario 360°, 6 criterios                          |
+| **8**  | Resultados y exportación       | Pendiente      | —                                 | Vistas SQL + exportador Excel                         |
+| **9**  | Endurecimiento y QA            | Pendiente      | —                                 | Checklist de ataques e integración                    |
+| **10** | Despliegue                     | Pendiente      | —                                 | Render Blueprint + Supabase prod                      |
 
 ---
 
-## 3. Detalle de Fase 3 (Criterios y Cobertura Verificada)
+## 3. Detalle de Fase 4 (Criterios y Cobertura Verificada)
+
+### Criterios de Aceptación (§H Fase 4, §G1, §G2)
+
+1. [x] **`importer.ts` & `importer.test.ts` (12 tests):**
+   - Lectura de Excel con `exceljs` en memoria.
+   - Normalización de cabeceras tolerante a tildes, mayúsculas, espacios (`nombre`, `carnet`, `equipo`, `ano`/`año`, `carrera`, `telefono`, `correo`).
+   - Lanza `MissingRequiredColumnsError` (422) con lista de columnas faltantes si no se encuentra `carnet`, `nombre` o `equipo`.
+   - Detección de duplicados internos dentro del archivo Excel marcando la fila como `status: 'error'` con referencia a la fila previa.
+   - Validación de cada fila con `importRowSchema` (carnet exacto de 8 dígitos, equipo no vacío, formato de correo opcional, espacios colapsados).
+   - `dryRun: true`: compara contra el estado actual de la BD por carnet, clasifica en `new | update | unchanged | error`, y devuelve reporte sin escribir en la BD ni llamar a Auth.
+   - `dryRun: false`: realiza upsert de equipos en `teams`, upsert de participantes en `participants`, y ejecuta flujo G2.
+   - **G2 (Creación de cuentas):** para cada participante sin `user_id`, crea usuario en Supabase Auth en serie con `carnetToEmail(carnet)`, `tempPassword(carnet, full_name)`, `email_confirm: true` y `app_metadata: { role: 'participant', must_change_password: true }`. Vincula el `user_id` retornado. Si el usuario ya existía en Auth, lo busca con `listUsers` y lo vincula.
+   - **Idempotencia:** una segunda importación con los mismos datos genera 32 `unchanged`, 0 errores y 0 cuentas creadas.
+   - **Verificación sobre archivo real:** test automatizado sobre `datos/usuarios.xlsx` (en entornos donde exista) confirma 32 filas `new`, 3 equipos y 0 errores.
+2. [x] **`routes/admin.ts` & `admin.test.ts` (7 tests):**
+   - Middleware `requireUser` y `requireAdmin` aplicados a todas las rutas bajo `/api/admin`. Responde 401 sin token y 403 con rol `participant`.
+   - `POST /api/admin/import`: procesa archivo multipart (`multer` en memoria, límite 2 MB, solo `.xlsx`), soporta query `?dryRun=1` / `?dryRun=true`, responde 400 ante archivo ausente o formato inválido, y 422 ante columnas faltantes.
+   - `POST /api/admin/participants/:id/reset-password`: responde 404 si el participante no existe; si existe, calcula su contraseña temporal con `tempPassword()` y actualiza Auth asignando la contraseña temporal y `must_change_password: true`.
+3. [x] **Calidad y tooling:**
+   - 64 tests totales en verde en el monorepo (30 shared + 33 api + 1 web).
+   - `npm run typecheck` en verde en todos los workspaces.
+   - `npm run lint` (ESLint + Prettier) en verde sin advertencias ni errores.
+
+---
+
+## 4. Detalle de Fase 3 (Criterios y Cobertura Verificada)
 
 ### Criterios de Aceptación (§H Fase 3, §C, §E, §J)
 
