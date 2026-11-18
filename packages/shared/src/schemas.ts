@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { normalizeName } from './credentials';
+import { normalizeName } from './credentials.js';
 
 /**
  * Esquema para validar un número de carnet de estudiante (exactamente 8 dígitos).
