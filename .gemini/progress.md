@@ -6,12 +6,11 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 
 ## 1. Resumen Ejecutivo y Estado Actual
 
-- **Rama actual:** `fase/2-shared`
-- **Fase en curso:** **Fase 2 — Paquete shared** (COMPLETADA, lista para merge)
-- **Siguiente fase:** **Fase 3 — API base + seed admin + Docker** (Rama: `fase/3-api-base`)
-- **Orquestador actual:** Gemini 3.8 High (Antigravity Main Developer Agent)
-- **Subagentes configurados:** Coder (`flash` / Medium), Reviewer (`flash` / Medium), Micro-tareas/Docs (`flash_lite` / Low).
-- **Control de Cuota:** Cuota IA vigilada (43%), ejecución directa de bajo consumo y handoff documentado.
+- **Rama actual:** `main` (árbol de trabajo 100% limpio)
+- **Último Commit:** `093b3e1` (Merge fase 2 a main)
+- **Fases Completadas:** **Fase 0** (Monorepo), **Fase 1** (Esquema y RLS), **Fase 2** (Paquete shared)
+- **Siguiente Fase para el Relevo:** **Fase 3 — API base + seed admin + Docker** (Rama a crear: `fase/3-api-base`)
+- **Estado de Cuota:** Handoff preparado por límite de cuota (5%).
 - **Entorno verificado:**
   - Windows + PowerShell / Cygwin bash (`npm.cmd` / `npx.cmd`).
   - Pruebas vitest en `packages/shared`: 30/30 superadas (4 archivos de test).
