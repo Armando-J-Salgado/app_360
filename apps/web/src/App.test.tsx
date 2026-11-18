@@ -25,6 +25,59 @@ vi.mock('./lib/admin', async (importOriginal) => {
   };
 });
 
+vi.mock('./lib/results', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./lib/results')>();
+  return {
+    ...actual,
+    listResults: vi.fn().mockResolvedValue([
+      {
+        participant_id: 'p1',
+        carnet: '20245138',
+        full_name: 'Armando Salgado',
+        team_name: '1',
+        received_count: 3,
+        avg_c1: 4,
+        avg_c2: 4,
+        avg_c3: 4,
+        avg_c4: 4,
+        avg_c5: 4,
+        avg_c6: 4,
+        final_average: 4.67,
+      },
+    ]),
+    listProgress: vi.fn().mockResolvedValue([
+      {
+        participant_id: 'p1',
+        carnet: '20245138',
+        full_name: 'Armando Salgado',
+        team_name: '1',
+        done_count: 2,
+        expected_count: 3,
+      },
+    ]),
+    listEvaluationDetail: vi.fn().mockResolvedValue([
+      {
+        id: 'e1',
+        evaluator_id: 'p2',
+        evaluator_name: 'Beto López',
+        evaluator_carnet: '20255610',
+        evaluated_id: 'p1',
+        evaluated_name: 'Armando Salgado',
+        evaluated_carnet: '20245138',
+        score_1: 5,
+        score_2: 5,
+        score_3: 5,
+        score_4: 5,
+        score_5: 5,
+        score_6: 5,
+        average: 5,
+        submitted_at: '2026-01-02T10:00:00Z',
+      },
+    ]),
+    downloadResults: vi.fn(),
+  };
+});
+
 vi.mock('./lib/participant', () => ({
   getMyParticipant: vi.fn().mockResolvedValue({ id: 'p1', team_id: 't1', full_name: 'Yo' }),
   getMyTeammates: vi
@@ -215,6 +268,58 @@ describe('App routing and auth integration', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /^participantes$/i })).toBeInTheDocument();
+    });
+  });
+
+  it('admin autenticado en /admin/resultados ve la sección de resultados', async () => {
+    const admin: User = {
+      id: 'a1',
+      email: 'admin@eval360.invalid',
+      app_metadata: { role: 'admin', must_change_password: false },
+      user_metadata: {},
+      aud: 'authenticated',
+      created_at: new Date().toISOString(),
+    };
+    const mockSupabase = createMockSupabase(admin);
+    render(<App client={mockSupabase} initialEntries={['/admin/resultados']} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /^resultados$/i })).toBeInTheDocument();
+    });
+  });
+
+  it('admin autenticado en /admin/resultados/:id ve el detalle de la persona', async () => {
+    const admin: User = {
+      id: 'a1',
+      email: 'admin@eval360.invalid',
+      app_metadata: { role: 'admin', must_change_password: false },
+      user_metadata: {},
+      aud: 'authenticated',
+      created_at: new Date().toISOString(),
+    };
+    const mockSupabase = createMockSupabase(admin);
+    render(<App client={mockSupabase} initialEntries={['/admin/resultados/p1']} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Beto López')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /volver a resultados/i })).toBeInTheDocument();
+    });
+  });
+
+  it('participante en /admin/resultados es redirigido a /equipo', async () => {
+    const participant: User = {
+      id: 'p1',
+      email: '20245138@eval360.invalid',
+      app_metadata: { role: 'participant', must_change_password: false },
+      user_metadata: {},
+      aud: 'authenticated',
+      created_at: new Date().toISOString(),
+    };
+    const mockSupabase = createMockSupabase(participant);
+    render(<App client={mockSupabase} initialEntries={['/admin/resultados']} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/vista de equipo/i)).toBeInTheDocument();
     });
   });
 

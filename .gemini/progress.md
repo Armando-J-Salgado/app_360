@@ -6,17 +6,18 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 
 ## 1. Resumen Ejecutivo y Estado Actual
 
-- **Rama actual:** `fase/7-web-evaluacion`
-- **Fase en curso:** **Fase 7 — Web: evaluación** (COMPLETADA, revisada y lista para merge)
-- **Siguiente fase:** **Fase 8 — Resultados y exportación** (Rama sugerida: `fase/8-resultados-export`)
+- **Rama actual:** `fase/8-resultados-export`
+- **Fase en curso:** **Fase 8 — Resultados y exportación** (COMPLETADA, revisada y lista para merge)
+- **Siguiente fase:** **Fase 9 — Endurecimiento y QA** (Rama sugerida: `fase/9-endurecimiento-qa`)
 - **Orquestador actual:** DeepSeek V4.1 Flash High (OpenCode Main Developer Agent)
 - **Subagentes configurados:** Coder (DeepSeek V4.1 Flash / Default), Reviewer (DeepSeek V4.1 Flash / Default).
 - **Entorno verificado:**
   - Windows + PowerShell / Cygwin bash (`npm.cmd` / `npx.cmd`).
-  - Pruebas vitest en `apps/web`: 81/81 superadas (14 suites).
-  - Pruebas vitest en `apps/api`: 33/33 superadas (7 suites: env, health, cors, auth, me, importer, admin).
+  - Pruebas vitest en `apps/web`: 100/100 superadas (17 suites).
+  - Pruebas vitest en `apps/api`: 42/42 superadas (8 suites: env, health, cors, auth, me, importer, admin, exporter).
   - Pruebas vitest en `packages/shared`: 30/30 superadas (4 suites).
-  - Total pruebas unitarias/integración en el monorepo: **144/144 PASS**.
+  - Total pruebas unitarias/integración en el monorepo: **172/172 PASS**.
+  - Pruebas pgTAP (`npm run test:db`): **60/60 PASS** (rls 37 + results 23) contra Supabase local (PostgreSQL 17).
   - Verificación global: `typecheck`, `lint` (eslint + prettier) y `test` en verde (`npm run verify` → EXIT=0).
   - Build de frontend: `vite build` genera paquete optimizado en `apps/web/dist` sin errores.
   - Docker: `docker build -f apps/api/Dockerfile .` compila con éxito y el contenedor responde `GET /health` -> 200 `{"status":"ok"}`.
@@ -36,7 +37,8 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 | **4**  | Importación y cuentas          | **Completada** | Merge `7282065` a `main` | 19 tests vitest (importer + admin) + dryRun real PASS  |
 | **5**  | Web: autenticación             | **Completada** | Merge `50538e6` a `main` | 25 tests vitest (guards, auth, login, change-pwd, app) |
 | **6**  | Web: administración            | **Completada** | Merge `ac03569` a `main` | 56 tests web (Teams, Participants, Import, rutas admin) |
-| **7**  | Web: evaluación                | **Completada** | Rama `fase/7-web-evaluacion` | 81 tests web (ScoreSelector, Teammates, EvaluationForm) |
+| **7**  | Web: evaluación                | **Completada** | Merge `aaed5ff` a `main` | 81 tests web (ScoreSelector, Teammates, EvaluationForm) |
+| **8**  | Resultados y exportación       | **Completada** | Rama `fase/8-resultados-export` | 172 tests + 60 pgTAP (vistas y Excel) |
 | **7**  | Web: evaluación                | Pendiente      | —                        | Formulario 360°, 6 criterios                           |
 | **8**  | Resultados y exportación       | Pendiente      | —                        | Vistas SQL + exportador Excel                          |
 | **9**  | Endurecimiento y QA            | Pendiente      | —                        | Checklist de ataques e integración                     |
@@ -78,6 +80,43 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
      - Participante intentando acceder a `/admin` -> redirigido a `/equipo`.
      - Administrador -> `/admin`.
      - Logout funcional.
+
+---
+
+## 3.d Detalle de Fase 8 (Criterios y Cobertura Verificada)
+
+### Criterios de Aceptación (§H Fase 8, §G6, §D)
+
+1. [x] **`supabase/tests/results.test.sql` (pgTAP, 23 aserciones):**
+   - Fixtures con evaluaciones conocidas y valores exactos en `v_results` (`received_count`, `avg_c1..c6`, `final_average` = media de los `average` recibidos).
+   - `final_average` es `NULL` cuando no hay evaluaciones recibidas.
+   - Redondeo a 2 decimales con suma no divisible entre 6 (1,2,3,4,5,5 → 20/6 = 3.33).
+   - `v_progress`: `done_count` y `expected_count = (activos del equipo − 1)`, incluyendo participantes activos/inactivos.
+   - `npm run test:db` → 60/60 PASS (rls 37 + results 23).
+2. [x] **`apps/api/src/services/exporter.ts`** + `exporter.test.ts` (6 tests):
+   - `buildResultsWorkbook` (puro) genera **3 hojas**: `Resumen` (v_results), `Detalle` (v_evaluation_detail) y `Avance` (v_progress), con encabezados en negrita y fila congelada; `NULL` → celda vacía; promedios con `numFmt '0.00'`.
+   - `exportResults` consulta las 3 vistas y propaga errores.
+3. [x] **`GET /api/admin/export`** (`routes/admin.ts`) + `admin.test.ts`:
+   - Protegida por `requireUser` + `requireAdmin` (401 sin token, 403 participante).
+   - Devuelve `.xlsx` con `Content-Type` spreadsheet y `Content-Disposition: attachment; filename="resultados-360.xlsx"`.
+4. [x] **`lib/results.ts`** + `results.test.ts` (9 tests):
+   - `listResults`, `listProgress`, `listEvaluationDetail` (filtra por `evaluated_id`, ordena por `submitted_at` desc).
+   - `downloadResults`: GET con Bearer, valida `content-type` xlsx y propaga errores legibles.
+   - `formatAverage` (2 decimales / `—`), `errorMessage`, `expectedEvaluations` (solo activos).
+5. [x] **`pages/admin/Results.tsx`** + `Results.test.tsx` (4 tests):
+   - Tabla de `v_results` con **filtro por equipo**, orden por promedio desc (NULL al final), promedio **con 2 decimales** (`—` si NULL) y enlace "Ver detalle".
+   - Resumen de avance con esperadas calculadas sobre participantes activos.
+   - Botón **Exportar a Excel** que descarga el `.xlsx` con el JWT de la sesión.
+6. [x] **`pages/admin/ResultDetail.tsx`** + `ResultDetail.test.tsx` (2 tests):
+   - Promedios por criterio y lista de evaluaciones recibidas (evaluador, fecha, 6 puntajes, promedio).
+7. [x] **Rutas** (`App.tsx`, `AdminLayout.tsx`, `Dashboard.tsx`) + `App.test.tsx`:
+   - `/admin/resultados` y `/admin/resultados/:id` bajo `RequireAdmin`; navegación "Resultados"; participante redirigido.
+
+### Revisión independiente
+
+- **Veredicto del Reviewer:** `aprobado` (sin bloqueantes). `verify` EXIT=0 y `test:db` PASS.
+- Menores corregidos por el orquestador: tests 401/403 de `/api/admin/export`; validación de `content-type` en `downloadResults`; cálculo de "esperadas" sin inactivos (`expectedEvaluations`); helpers `formatAverage`/`errorMessage` extraídos a `lib/results.ts` (sin duplicación); tests de los helpers y del resumen.
+- Menores restantes (no bloqueantes): tests de estados de error de carga/exportación en `Results` y de estados vacíos en `ResultDetail`.
 
 ---
 
@@ -267,10 +306,12 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 
 ---
 
-## 5. Próximos Pasos (Fase 8 — Resultados y exportación)
+## 5. Próximos Pasos (Fase 9 — Endurecimiento y QA)
 
-1. Merge de `fase/7-web-evaluacion` a `main`.
-2. Crear rama `fase/8-resultados-export`.
-3. TDD pgTAP: 3 evaluaciones conocidas → valores exactos en `v_results` / `v_progress`.
-4. TDD del exporter (`apps/api/src/services/exporter.ts`): workbook de 3 hojas (Resumen, Detalle, Avance) + encabezados y valores.
-5. TDD de UI: `pages/admin/Results.tsx` y `ResultDetail.tsx` (promedio con 2 decimales) y ruta `GET /api/admin/export`.
+1. Merge de `fase/8-resultados-export` a `main`.
+2. Crear rama `fase/9-endurecimiento-qa`.
+3. Automatizar la checklist de ataques de §E en `apps/api/test/integration/attacks.test.ts` con JWT reales (supabase-js contra el stack local).
+4. Revisión OWASP (`owasp-web` / `owasp-api`), `npm audit`.
+5. README con pasos de operación (importar → evaluar → tabular → exportar).
+
+> Tras la Fase 9 queda la Fase 10 (despliegue en Render + Supabase prod, `render.yaml`).

@@ -6,6 +6,7 @@ const navItems = [
   { to: '/admin/equipos', label: 'Equipos', end: false },
   { to: '/admin/participantes', label: 'Participantes', end: false },
   { to: '/admin/importar', label: 'Importar', end: false },
+  { to: '/admin/resultados', label: 'Resultados', end: false },
 ];
 
 /**

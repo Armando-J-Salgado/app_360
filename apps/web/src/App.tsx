@@ -16,6 +16,8 @@ import Dashboard from './pages/admin/Dashboard';
 import Teams from './pages/admin/Teams';
 import Participants from './pages/admin/Participants';
 import Import from './pages/admin/Import';
+import Results from './pages/admin/Results';
+import ResultDetail from './pages/admin/ResultDetail';
 
 function HomeRedirect() {
   const { user, loading, role, mustChangePassword } = useAuth();
@@ -71,6 +73,8 @@ export default function App({ client, initialEntries }: AppProps) {
                 <Route path="equipos" element={<Teams />} />
                 <Route path="participantes" element={<Participants />} />
                 <Route path="importar" element={<Import />} />
+                <Route path="resultados" element={<Results />} />
+                <Route path="resultados/:id" element={<ResultDetail />} />
               </Route>
             </Route>
           </Route>

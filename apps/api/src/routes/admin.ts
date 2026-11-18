@@ -3,6 +3,7 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { carnetToEmail, tempPassword } from '@app360/shared';
 import { importParticipants, MissingRequiredColumnsError } from '../services/importer.js';
+import { exportResults } from '../services/exporter.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -23,6 +24,21 @@ const upload = multer({
 
 export function createAdminRouter(supabaseAdmin: SupabaseClient): Router {
   const router = Router();
+
+  // GET /api/admin/export — descarga el .xlsx con las 3 hojas de resultados
+  router.get('/export', async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const buffer = await exportResults(supabaseAdmin);
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+      res.setHeader('Content-Disposition', 'attachment; filename="resultados-360.xlsx"');
+      res.send(buffer);
+    } catch (err) {
+      next(err);
+    }
+  });
 
   // POST /api/admin/import
   router.post(
