@@ -25,6 +25,14 @@ vi.mock('./lib/admin', async (importOriginal) => {
   };
 });
 
+vi.mock('./lib/participant', () => ({
+  getMyParticipant: vi.fn().mockResolvedValue({ id: 'p1', team_id: 't1', full_name: 'Yo' }),
+  getMyTeammates: vi
+    .fn()
+    .mockResolvedValue([{ id: 'abc', full_name: 'Compañero Test', already_evaluated: false }]),
+  submitEvaluation: vi.fn(),
+}));
+
 function createMockSupabase(initialUser: User | null = null) {
   let currentUser = initialUser;
   const listeners: Array<(event: string, session: Session | null) => void> = [];
@@ -224,6 +232,41 @@ describe('App routing and auth integration', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/vista de equipo/i)).toBeInTheDocument();
+    });
+  });
+
+  it('participante en /evaluar/:id ve el formulario de evaluación', async () => {
+    const participant: User = {
+      id: 'p1',
+      email: '20245138@eval360.invalid',
+      app_metadata: { role: 'participant', must_change_password: false },
+      user_metadata: {},
+      aud: 'authenticated',
+      created_at: new Date().toISOString(),
+    };
+    const mockSupabase = createMockSupabase(participant);
+    render(<App client={mockSupabase} initialEntries={['/evaluar/abc']} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Colaboración y trabajo en equipo')).toBeInTheDocument();
+    });
+  });
+
+  it('admin en /evaluar/:id es redirigido a /admin', async () => {
+    const admin: User = {
+      id: 'a1',
+      email: 'admin@eval360.invalid',
+      app_metadata: { role: 'admin', must_change_password: false },
+      user_metadata: {},
+      aud: 'authenticated',
+      created_at: new Date().toISOString(),
+    };
+    const mockSupabase = createMockSupabase(admin);
+    render(<App client={mockSupabase} initialEntries={['/evaluar/abc']} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/panel de administración/i)).toBeInTheDocument();
+      expect(screen.queryByText('Colaboración y trabajo en equipo')).not.toBeInTheDocument();
     });
   });
 });

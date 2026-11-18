@@ -6,17 +6,17 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 
 ## 1. Resumen Ejecutivo y Estado Actual
 
-- **Rama actual:** `fase/6-web-admin`
-- **Fase en curso:** **Fase 6 — Web: administración** (COMPLETADA, revisada y lista para merge)
-- **Siguiente fase:** **Fase 7 — Web: evaluación** (Rama sugerida: `fase/7-web-evaluacion`)
+- **Rama actual:** `fase/7-web-evaluacion`
+- **Fase en curso:** **Fase 7 — Web: evaluación** (COMPLETADA, revisada y lista para merge)
+- **Siguiente fase:** **Fase 8 — Resultados y exportación** (Rama sugerida: `fase/8-resultados-export`)
 - **Orquestador actual:** DeepSeek V4.1 Flash High (OpenCode Main Developer Agent)
 - **Subagentes configurados:** Coder (DeepSeek V4.1 Flash / Default), Reviewer (DeepSeek V4.1 Flash / Default).
 - **Entorno verificado:**
   - Windows + PowerShell / Cygwin bash (`npm.cmd` / `npx.cmd`).
-  - Pruebas vitest en `apps/web`: 56/56 superadas (10 suites: api, admin, AuthProvider, guards, Login, ChangePassword, App, Teams, Participants, Import).
+  - Pruebas vitest en `apps/web`: 81/81 superadas (14 suites).
   - Pruebas vitest en `apps/api`: 33/33 superadas (7 suites: env, health, cors, auth, me, importer, admin).
   - Pruebas vitest en `packages/shared`: 30/30 superadas (4 suites).
-  - Total pruebas unitarias/integración en el monorepo: **119/119 PASS**.
+  - Total pruebas unitarias/integración en el monorepo: **144/144 PASS**.
   - Verificación global: `typecheck`, `lint` (eslint + prettier) y `test` en verde (`npm run verify` → EXIT=0).
   - Build de frontend: `vite build` genera paquete optimizado en `apps/web/dist` sin errores.
   - Docker: `docker build -f apps/api/Dockerfile .` compila con éxito y el contenedor responde `GET /health` -> 200 `{"status":"ok"}`.
@@ -35,7 +35,8 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 | **3**  | API base + seed admin + Docker | **Completada** | Merge `bdb91f0` a `main` | supertest 14/14 PASS + Dockerfile smoke test           |
 | **4**  | Importación y cuentas          | **Completada** | Merge `7282065` a `main` | 19 tests vitest (importer + admin) + dryRun real PASS  |
 | **5**  | Web: autenticación             | **Completada** | Merge `50538e6` a `main` | 25 tests vitest (guards, auth, login, change-pwd, app) |
-| **6**  | Web: administración            | **Completada** | Rama `fase/6-web-admin`  | 56 tests web (Teams, Participants, Import, rutas admin) |
+| **6**  | Web: administración            | **Completada** | Merge `ac03569` a `main` | 56 tests web (Teams, Participants, Import, rutas admin) |
+| **7**  | Web: evaluación                | **Completada** | Rama `fase/7-web-evaluacion` | 81 tests web (ScoreSelector, Teammates, EvaluationForm) |
 | **7**  | Web: evaluación                | Pendiente      | —                        | Formulario 360°, 6 criterios                           |
 | **8**  | Resultados y exportación       | Pendiente      | —                        | Vistas SQL + exportador Excel                          |
 | **9**  | Endurecimiento y QA            | Pendiente      | —                        | Checklist de ataques e integración                     |
@@ -77,6 +78,32 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
      - Participante intentando acceder a `/admin` -> redirigido a `/equipo`.
      - Administrador -> `/admin`.
      - Logout funcional.
+
+---
+
+## 3.c Detalle de Fase 7 (Criterios y Cobertura Verificada)
+
+### Criterios de Aceptación (§H Fase 7, §G4, §G5)
+
+1. [x] **`lib/participant.ts` & `participant.test.ts` (8 tests):**
+   - `getMyTeammates()`: RPC `get_my_teammates()` → `{ id, full_name, already_evaluated }`.
+   - `getMyParticipant()`: fila propia (id, team_id, full_name) por RLS.
+   - `submitEvaluation()`: valida con `evaluationInputSchema` e inserta en `evaluations`; mapea `23505` → "Ya evaluaste a esta persona.", `23503`/`42501` → "No autorizado para enviar esta evaluación.".
+2. [x] **`components/ScoreSelector.tsx` & `ScoreSelector.test.tsx` (5 tests):**
+   - 5 opciones por criterio con etiqueta de escala (`SCALE_LABELS`) y **descripción literal del nivel** (desde `CRITERIA`, no hardcodeada); `value=null` → "Pendiente"; `onChange` con el nivel elegido.
+3. [x] **`pages/participant/Teammates.tsx` & `Teammates.test.tsx` (5 tests), flujo G4:**
+   - Tarjetas por compañero con estado "Pendiente"/"Enviada ✓"; ya evaluados **deshabilitados**; contador **"X de N evaluaciones enviadas"**; enlace "Evaluar" a `/evaluar/:id`; camino de error con `role="alert"`.
+4. [x] **`pages/participant/EvaluationForm.tsx` & `EvaluationForm.test.tsx` (5 tests), flujo G5:**
+   - 6 criterios con `ScoreSelector`; **Enviar** deshabilitado hasta 6/6; **confirmación inline** con resumen y **promedio** + "No podrás modificarla una vez enviada"; insert con `evaluator_id/team_id/evaluated_id` y 6 scores; éxito navega a `/equipo`; error `23505` amigable sin romper la UI; guard temprano si el compañero no pertenece al equipo.
+5. [x] **`App.tsx` & `App.test.tsx` (11 tests):**
+   - Ruta `/evaluar/:id` bajo `RequireParticipant`; admin en `/evaluar/:id` redirigido a `/admin`.
+
+### Revisión independiente
+
+- **Veredicto del Reviewer:** `aprobado` (sin bloqueantes). `npm run verify` → 144/144.
+- Menores corregidos por el orquestador: guard temprano "no pertenece a tu equipo" en `/evaluar/:id` (+test) y test del camino de error de `Teammates`.
+- Menores restantes (no bloqueantes): test de fallo al cargar compañeros en `EvaluationForm`, autorreferencia de `ScoreSelector.test` respecto a `CRITERIA` (la literalidad la cubre `packages/shared`).
+- Responsive 360 px sin scroll horizontal: verificado por inspección (opciones apiladas), no automatizable.
 
 ---
 
@@ -240,10 +267,10 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 
 ---
 
-## 5. Próximos Pasos (Fase 7 — Web: evaluación)
+## 5. Próximos Pasos (Fase 8 — Resultados y exportación)
 
-1. Merge de `fase/6-web-admin` a `main`.
-2. Crear rama `fase/7-web-evaluacion`.
-3. TDD de `pages/participant/Teammates.tsx` (RPC `get_my_teammates`, contador "X de N", compañero evaluado deshabilitado).
-4. TDD de `components/ScoreSelector.tsx` (5 descripciones literales por criterio, estado "Pendiente").
-5. TDD de `pages/participant/EvaluationForm.tsx` (envío bloqueado hasta 6/6, error `23505` → "Ya evaluaste a esta persona").
+1. Merge de `fase/7-web-evaluacion` a `main`.
+2. Crear rama `fase/8-resultados-export`.
+3. TDD pgTAP: 3 evaluaciones conocidas → valores exactos en `v_results` / `v_progress`.
+4. TDD del exporter (`apps/api/src/services/exporter.ts`): workbook de 3 hojas (Resumen, Detalle, Avance) + encabezados y valores.
+5. TDD de UI: `pages/admin/Results.tsx` y `ResultDetail.tsx` (promedio con 2 decimales) y ruta `GET /api/admin/export`.

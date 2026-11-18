@@ -10,6 +10,7 @@ import {
 import Login from './pages/Login';
 import ChangePassword from './pages/ChangePassword';
 import Teammates from './pages/participant/Teammates';
+import EvaluationForm from './pages/participant/EvaluationForm';
 import AdminLayout from './components/admin/AdminLayout';
 import Dashboard from './pages/admin/Dashboard';
 import Teams from './pages/admin/Teams';
@@ -61,6 +62,7 @@ export default function App({ client, initialEntries }: AppProps) {
           <Route element={<RequirePasswordChanged />}>
             <Route element={<RequireParticipant />}>
               <Route path="/equipo" element={<Teammates />} />
+              <Route path="/evaluar/:id" element={<EvaluationForm />} />
             </Route>
 
             <Route element={<RequireAdmin />}>
