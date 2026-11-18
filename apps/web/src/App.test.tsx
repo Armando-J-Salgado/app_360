@@ -3,6 +3,28 @@ import { describe, expect, it, vi } from 'vitest';
 import App from './App';
 import type { SupabaseClient, User, Session } from '@supabase/supabase-js';
 
+vi.mock('./lib/supabase', () => ({
+  supabase: {
+    auth: {
+      getSession: vi.fn().mockResolvedValue({ data: { session: { access_token: 'token-123' } } }),
+    },
+  },
+}));
+
+vi.mock('./lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./lib/api')>();
+  return { ...actual, importParticipantsFile: vi.fn(), resetParticipantPassword: vi.fn() };
+});
+
+vi.mock('./lib/admin', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./lib/admin')>();
+  return {
+    ...actual,
+    listTeams: vi.fn().mockResolvedValue([]),
+    listParticipants: vi.fn().mockResolvedValue([]),
+  };
+});
+
 function createMockSupabase(initialUser: User | null = null) {
   let currentUser = initialUser;
   const listeners: Array<(event: string, session: Session | null) => void> = [];
@@ -134,6 +156,74 @@ describe('App routing and auth integration', () => {
     await waitFor(() => {
       expect(screen.getByText(/vista de equipo/i)).toBeInTheDocument();
       expect(screen.queryByText(/panel de administración/i)).not.toBeInTheDocument();
+    });
+  });
+
+  it('admin autenticado en /admin/equipos ve la sección de equipos', async () => {
+    const admin: User = {
+      id: 'a1',
+      email: 'admin@eval360.invalid',
+      app_metadata: { role: 'admin', must_change_password: false },
+      user_metadata: {},
+      aud: 'authenticated',
+      created_at: new Date().toISOString(),
+    };
+    const mockSupabase = createMockSupabase(admin);
+    render(<App client={mockSupabase} initialEntries={['/admin/equipos']} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /^equipos$/i })).toBeInTheDocument();
+    });
+  });
+
+  it('admin autenticado en /admin/importar ve la sección de importación', async () => {
+    const admin: User = {
+      id: 'a1',
+      email: 'admin@eval360.invalid',
+      app_metadata: { role: 'admin', must_change_password: false },
+      user_metadata: {},
+      aud: 'authenticated',
+      created_at: new Date().toISOString(),
+    };
+    const mockSupabase = createMockSupabase(admin);
+    render(<App client={mockSupabase} initialEntries={['/admin/importar']} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /importar participantes/i })).toBeInTheDocument();
+    });
+  });
+
+  it('admin autenticado en /admin/participantes ve la sección de participantes', async () => {
+    const admin: User = {
+      id: 'a1',
+      email: 'admin@eval360.invalid',
+      app_metadata: { role: 'admin', must_change_password: false },
+      user_metadata: {},
+      aud: 'authenticated',
+      created_at: new Date().toISOString(),
+    };
+    const mockSupabase = createMockSupabase(admin);
+    render(<App client={mockSupabase} initialEntries={['/admin/participantes']} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /^participantes$/i })).toBeInTheDocument();
+    });
+  });
+
+  it('participante en /admin/equipos es redirigido a /equipo', async () => {
+    const participant: User = {
+      id: 'p1',
+      email: '20245138@eval360.invalid',
+      app_metadata: { role: 'participant', must_change_password: false },
+      user_metadata: {},
+      aud: 'authenticated',
+      created_at: new Date().toISOString(),
+    };
+    const mockSupabase = createMockSupabase(participant);
+    render(<App client={mockSupabase} initialEntries={['/admin/equipos']} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/vista de equipo/i)).toBeInTheDocument();
     });
   });
 });

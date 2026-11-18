@@ -10,7 +10,11 @@ import {
 import Login from './pages/Login';
 import ChangePassword from './pages/ChangePassword';
 import Teammates from './pages/participant/Teammates';
+import AdminLayout from './components/admin/AdminLayout';
 import Dashboard from './pages/admin/Dashboard';
+import Teams from './pages/admin/Teams';
+import Participants from './pages/admin/Participants';
+import Import from './pages/admin/Import';
 
 function HomeRedirect() {
   const { user, loading, role, mustChangePassword } = useAuth();
@@ -60,7 +64,12 @@ export default function App({ client, initialEntries }: AppProps) {
             </Route>
 
             <Route element={<RequireAdmin />}>
-              <Route path="/admin" element={<Dashboard />} />
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<Dashboard />} />
+                <Route path="equipos" element={<Teams />} />
+                <Route path="participantes" element={<Participants />} />
+                <Route path="importar" element={<Import />} />
+              </Route>
             </Route>
           </Route>
         </Route>
