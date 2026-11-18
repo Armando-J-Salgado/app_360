@@ -218,8 +218,10 @@ web3 = 30
 # secret = ""
 
 [auth.email]
-# Allow/disallow new user signups via email to your project.
-enable_signup = false
+# El proveedor de email debe permanecer habilitado: `enable_signup = false`
+# desactiva el login con email en GoTrue (GOTRUE_EXTERNAL_EMAIL_ENABLED=false).
+# El autorregistro se bloquea con `[auth] enable_signup = false` (GOTRUE_DISABLE_SIGNUP).
+enable_signup = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
