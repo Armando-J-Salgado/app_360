@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { type Env, getEnv } from './env.js';
 import { createSupabaseAdmin } from './supabase.js';
 import { createRequireUser, requireAdmin } from './middleware/auth.js';
+import { createAdminRouter } from './routes/admin.js';
 import { createMeRouter } from './routes/me.js';
 
 export interface AppOptions {
@@ -83,6 +84,9 @@ export function createApp(options: AppOptions = {}): Express {
   app.get('/api/admin/ping', requireUser, requireAdmin, (_req: Request, res: Response) => {
     res.status(200).json({ status: 'ok', role: 'admin' });
   });
+
+  // Rutas administrativas protegidas (importación, gestión de cuentas)
+  app.use('/api/admin', requireUser, requireAdmin, createAdminRouter(supabaseAdmin));
 
   // Manejador global de errores (nunca expone stack traces)
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
