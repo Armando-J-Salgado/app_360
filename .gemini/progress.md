@@ -6,8 +6,9 @@ Documento vivo de progreso y transferencias (*handoffs*) entre agentes orquestad
 
 ## 1. Resumen Ejecutivo y Estado Actual
 
-- **Rama actual:** `fase/1-esquema-rls`
-- **Fase en curso:** **Fase 1 — Esquema, RLS y pruebas de BD** (COMPLETADA, lista para commit/merge)
+- **Rama actual:** `main`
+- **Fase completada:** **Fase 1 — Esquema, RLS y pruebas de BD** (Merged a `main`: `e1a100d`)
+- **Siguiente fase:** **Fase 2 — Paquete shared** (Rama a crear: `fase/2-shared`)
 - **Orquestador actual:** Gemini 3.8 High (Antigravity Main Developer Agent)
 - **Subagentes configurados:**
   - `coder` (`flash` / Medium; o `flash_lite` / Low para micro-tareas o docs)
@@ -28,7 +29,7 @@ Documento vivo de progreso y transferencias (*handoffs*) entre agentes orquestad
 | Fase | Nombre | Estado | Commit / Rama | Verificación |
 |---|---|---|---|---|
 | **0** | Monorepo y tooling | **Completada** | Merge `77f7524` a `main` | `verify` en verde (web, api, shared) |
-| **1** | Esquema, RLS y pruebas de BD | **Completada** (pendiente merge) | Rama `fase/1-esquema-rls` | `supabase test db` (37/37 PASS) + review subagente |
+| **1** | Esquema, RLS y pruebas de BD | **Completada** | Merge `e1a100d` a `main` | `supabase test db` (37/37 PASS) + review verificado |
 | **2** | Paquete shared | Pendiente | — | vitest en `packages/shared` |
 | **3** | API base + seed admin + Docker | Pendiente | — | supertest + Dockerfile build |
 | **4** | Importación y cuentas | Pendiente | — | Importer con fixtures anonimizadas |
