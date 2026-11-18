@@ -1,0 +1,52 @@
+# Blueprint de Render — Sistema de Evaluación 360° (Reto SAE 2026).
+# Un proyecto con 2 servicios: API (Docker) + frontend (Static Site).
+# Las variables con `sync: false` se configuran manualmente en el panel de Render
+# (URLs y secretos de Supabase). Ver `.env.example` y `PLAN.md` §J.
+# Despliegue: 1) Supabase (migraciones + seed admin) → 2) API (copiar su URL)
+# → 3) Web con `VITE_API_URL` → 4) ajustar `CORS_ORIGIN` y la Site URL.
+
+services:
+  - type: web
+    name: eval360-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: AUTH_EMAIL_DOMAIN
+        value: eval360.invalid
+      - key: PORT
+        value: '10000'
+
+  - type: web
+    name: eval360-web
+    runtime: static
+    buildCommand: npm ci && npm run build -w packages/shared && npm run build -w apps/web
+    staticPublishPath: ./apps/web/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+    envVars:
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false
+      - key: VITE_API_URL
+        sync: false
+      - key: VITE_AUTH_EMAIL_DOMAIN
+        value: eval360.invalid
