@@ -6,20 +6,17 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 
 ## 1. Resumen Ejecutivo y Estado Actual
 
-- **Rama actual:** `main`
-- **Fase completada:** **Fase 1 — Esquema, RLS y pruebas de BD** (Merged a `main`: `e1a100d`)
-- **Siguiente fase:** **Fase 2 — Paquete shared** (Rama a crear: `fase/2-shared`)
+- **Rama actual:** `fase/2-shared`
+- **Fase en curso:** **Fase 2 — Paquete shared** (COMPLETADA, lista para merge)
+- **Siguiente fase:** **Fase 3 — API base + seed admin + Docker** (Rama: `fase/3-api-base`)
 - **Orquestador actual:** Gemini 3.8 High (Antigravity Main Developer Agent)
-- **Subagentes configurados:**
-  - `coder` (`flash` / Medium; o `flash_lite` / Low para micro-tareas o docs)
-  - `reviewer` (`flash` / Medium)
+- **Subagentes configurados:** Coder (`flash` / Medium), Reviewer (`flash` / Medium), Micro-tareas/Docs (`flash_lite` / Low).
+- **Control de Cuota:** Cuota IA vigilada (43%), ejecución directa de bajo consumo y handoff documentado.
 - **Entorno verificado:**
-  - Windows + PowerShell / Cygwin bash.
-  - Comandos npm: siempre `npm.cmd` y `npx.cmd`.
-  - Supabase local en Docker (PostgreSQL 17.11) en ejecución y verificado.
-  - Pruebas pgTAP: 37/37 superadas (`supabase test db`).
-  - Unit tests: `@app360/shared` (1/1), `@app360/web` (1/1), `@app360/api` (1/1).
-  - Revisión independiente de subagente `reviewer` (Flash): **APROBADO sin bloqueantes**.
+  - Windows + PowerShell / Cygwin bash (`npm.cmd` / `npx.cmd`).
+  - Pruebas vitest en `packages/shared`: 30/30 superadas (4 archivos de test).
+  - Verificación global: `typecheck`, `lint` (eslint + prettier) y `test` en verde.
+  - Supabase local en Docker (PostgreSQL 17.11): 37/37 pgTAP tests PASS.
   - **Seguridad/PII:** `datos/` protegido y no versionado.
 
 ---
@@ -30,7 +27,7 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 | ------ | ------------------------------ | -------------- | ------------------------ | --------------------------------------------------- |
 | **0**  | Monorepo y tooling             | **Completada** | Merge `77f7524` a `main` | `verify` en verde (web, api, shared)                |
 | **1**  | Esquema, RLS y pruebas de BD   | **Completada** | Merge `e1a100d` a `main` | `supabase test db` (37/37 PASS) + review verificado |
-| **2**  | Paquete shared                 | Pendiente      | —                        | vitest en `packages/shared`                         |
+| **2**  | Paquete shared                 | **Completada** | Rama `fase/2-shared`     | vitest 30/30 PASS + typecheck + build               |
 | **3**  | API base + seed admin + Docker | Pendiente      | —                        | supertest + Dockerfile build                        |
 | **4**  | Importación y cuentas          | Pendiente      | —                        | Importer con fixtures anonimizadas                  |
 | **5**  | Web: autenticación             | Pendiente      | —                        | React + Supabase Auth + Guards                      |
@@ -39,6 +36,42 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 | **8**  | Resultados y exportación       | Pendiente      | —                        | Vistas SQL + exportador Excel                       |
 | **9**  | Endurecimiento y QA            | Pendiente      | —                        | Checklist de ataques e integración                  |
 | **10** | Despliegue                     | Pendiente      | —                        | Render Blueprint + Supabase prod                    |
+
+---
+
+## 3. Detalle de Fase 2 (Criterios y Cobertura Verificada)
+
+### Criterios de Aceptación (§H Fase 2, §A, §B, §E)
+
+1. [x] **`credentials.ts` & `credentials.test.ts` (9 tests):**
+   - `normalizeName()`: trim y colapso de espacios múltiples.
+   - `isCarnet()`: validación exacta de 8 dígitos numéricos.
+   - `tempPassword()`: regla `CARNET + 2 letras del primer nombre` (1.ª Mayúscula, 2.ª minúscula, sin tildes con `normalize('NFD')`).
+     - Casos de aceptación confirmados:
+       - `tempPassword('20245138', 'Armando José Salgado') === '20245138Ar'`
+       - `tempPassword('20255610', 'Josué Gabriel Méndez Benítez') === '20255610Jo'`
+       - `tempPassword('20255120', 'Alejandro Enrique Salazar Avila ') === '20255120Al'`
+     - Manejo de excepciones: lanza error si primer nombre < 2 letras o carnet inválido.
+   - `carnetToEmail()`: genera email sintético `{carnet}@{domain}` (por defecto `eval360.invalid`).
+2. [x] **`criteria.ts` & `criteria.test.ts` (5 tests):**
+   - 6 criterios idénticos a PLAN.md §B:
+     1. Colaboración y trabajo en equipo
+     2. Comunicación
+     3. Confiabilidad y cumplimiento
+     4. Iniciativa y proactividad
+     5. Manejo de conflictos y actitud
+     6. Contribución al logro de objetivos
+   - 5 descripciones por nivel (1 al 5) copiadas literalmente de §B.
+   - Escala: `1 Muy malo · 2 Malo · 3 Medio · 4 Bueno · 5 Excelente`.
+   - Helper `getCriterionById()`.
+3. [x] **`schemas.ts` & `schemas.test.ts` (15 tests):**
+   - `carnetSchema`: 8 dígitos.
+   - `importRowSchema`: carnet, full_name normalizado, team obligatorio, opcionales (year_label, career, phone, email).
+   - `evaluationInputSchema`: evaluator_id, evaluated_id, team_id (UUIDs), scores 1..6 (enteros 1..5), refinamiento bloqueando autoevaluación.
+   - `newPasswordSchema`: mínimo 8 caracteres, al menos una letra y un dígito.
+   - `changePasswordSchema(tempPassword)`: coincidencia de confirmación y rechazo si es igual a la temporal.
+4. [x] **Build & Compilación:**
+   - `packages/shared/dist/` compila limpiamente (`.d.ts` y `.js`) excluyendo tests.
 
 ---
 
