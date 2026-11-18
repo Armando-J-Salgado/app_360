@@ -20,6 +20,11 @@ const sections = [
     title: 'Importar',
     description: 'Cargar participantes desde un archivo Excel con vista previa.',
   },
+  {
+    to: '/admin/resultados',
+    title: 'Resultados',
+    description: 'Promedios por participante, avance y exportación a Excel.',
+  },
 ];
 
 /** Índice del panel de administración: resumen y accesos a cada sección. */
