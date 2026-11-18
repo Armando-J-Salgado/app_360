@@ -6,17 +6,19 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 
 ## 1. Resumen Ejecutivo y Estado Actual
 
-- **Rama actual:** `fase/4-importacion-cuentas`
-- **Fase en curso:** **Fase 4 — Importación y cuentas** (COMPLETADA, lista para merge)
-- **Siguiente fase:** **Fase 5 — Web: autenticación** (Rama: `fase/5-web-auth`)
+- **Rama actual:** `fase/5-web-auth`
+- **Fase en curso:** **Fase 5 — Web: autenticación** (COMPLETADA, lista para merge)
+- **Siguiente fase:** **Fase 6 — Web: administración** (Rama: `fase/6-web-admin`)
 - **Orquestador actual:** Gemini 3.8 High (Antigravity Main Developer Agent)
 - **Subagentes configurados:** Coder (`flash` / Medium), Reviewer (`flash` / Medium), Micro-tareas/Docs (`flash_lite` / Low).
 - **Entorno verificado:**
   - Windows + PowerShell / Cygwin bash (`npm.cmd` / `npx.cmd`).
+  - Pruebas vitest en `apps/web`: 25/25 superadas (6 suites: api, AuthProvider, guards, Login, ChangePassword, App).
   - Pruebas vitest en `apps/api`: 33/33 superadas (7 suites: env, health, cors, auth, me, importer, admin).
   - Pruebas vitest en `packages/shared`: 30/30 superadas (4 suites).
-  - Pruebas vitest en `apps/web`: 1/1 superada.
+  - Total pruebas unitarias/integración en el monorepo: **88/88 PASS**.
   - Verificación global: `typecheck`, `lint` (eslint + prettier) y `test` en verde.
+  - Build de frontend: `vite build` genera paquete optimizado en `apps/web/dist` sin errores.
   - Docker: `docker build -f apps/api/Dockerfile .` compila con éxito y el contenedor responde `GET /health` -> 200 `{"status":"ok"}`.
   - Supabase local en Docker (PostgreSQL 17.11): 37/37 pgTAP tests PASS.
   - **Seguridad/PII:** `datos/` protegido y no versionado; pruebas con fixtures sintéticas anonimizadas.
@@ -25,23 +27,60 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 
 ## 2. Mapa de Fases (según PLAN.md §H)
 
-| Fase   | Nombre                         | Estado         | Commit / Rama                     | Verificación                                          |
-| ------ | ------------------------------ | -------------- | --------------------------------- | ----------------------------------------------------- |
-| **0**  | Monorepo y tooling             | **Completada** | Merge `77f7524` a `main`          | `verify` en verde (web, api, shared)                  |
-| **1**  | Esquema, RLS y pruebas de BD   | **Completada** | Merge `e1a100d` a `main`          | `supabase test db` (37/37 PASS) + review verificado   |
-| **2**  | Paquete shared                 | **Completada** | Merge `093b3e1` a `main`          | vitest 30/30 PASS + typecheck + build                 |
-| **3**  | API base + seed admin + Docker | **Completada** | Merge `bdb91f0` a `main`          | supertest 14/14 PASS + Dockerfile smoke test          |
-| **4**  | Importación y cuentas          | **Completada** | Rama `fase/4-importacion-cuentas` | 19 tests vitest (importer + admin) + dryRun real PASS |
-| **5**  | Web: autenticación             | Pendiente      | —                                 | React + Supabase Auth + Guards                        |
-| **6**  | Web: administración            | Pendiente      | —                                 | Dashboard, Teams, Import UI                           |
-| **7**  | Web: evaluación                | Pendiente      | —                                 | Formulario 360°, 6 criterios                          |
-| **8**  | Resultados y exportación       | Pendiente      | —                                 | Vistas SQL + exportador Excel                         |
-| **9**  | Endurecimiento y QA            | Pendiente      | —                                 | Checklist de ataques e integración                    |
-| **10** | Despliegue                     | Pendiente      | —                                 | Render Blueprint + Supabase prod                      |
+| Fase   | Nombre                         | Estado         | Commit / Rama            | Verificación                                           |
+| ------ | ------------------------------ | -------------- | ------------------------ | ------------------------------------------------------ |
+| **0**  | Monorepo y tooling             | **Completada** | Merge `77f7524` a `main` | `verify` en verde (web, api, shared)                   |
+| **1**  | Esquema, RLS y pruebas de BD   | **Completada** | Merge `e1a100d` a `main` | `supabase test db` (37/37 PASS) + review verificado    |
+| **2**  | Paquete shared                 | **Completada** | Merge `093b3e1` a `main` | vitest 30/30 PASS + typecheck + build                  |
+| **3**  | API base + seed admin + Docker | **Completada** | Merge `bdb91f0` a `main` | supertest 14/14 PASS + Dockerfile smoke test           |
+| **4**  | Importación y cuentas          | **Completada** | Merge `7282065` a `main` | 19 tests vitest (importer + admin) + dryRun real PASS  |
+| **5**  | Web: autenticación             | **Completada** | Rama `fase/5-web-auth`   | 25 tests vitest (guards, auth, login, change-pwd, app) |
+| **6**  | Web: administración            | Pendiente      | —                        | Dashboard, Teams, Import UI                            |
+| **7**  | Web: evaluación                | Pendiente      | —                        | Formulario 360°, 6 criterios                           |
+| **8**  | Resultados y exportación       | Pendiente      | —                        | Vistas SQL + exportador Excel                          |
+| **9**  | Endurecimiento y QA            | Pendiente      | —                        | Checklist de ataques e integración                     |
+| **10** | Despliegue                     | Pendiente      | —                        | Render Blueprint + Supabase prod                       |
 
 ---
 
-## 3. Detalle de Fase 4 (Criterios y Cobertura Verificada)
+## 3. Detalle de Fase 5 (Criterios y Cobertura Verificada)
+
+### Criterios de Aceptación (§H Fase 5, §G3)
+
+1. [x] **`lib/supabase.ts` y `lib/api.ts` (2 tests):**
+   - Cliente Supabase instanciado con variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
+   - Helper `changePassword(newPassword, token)` envía petición POST al endpoint `/api/me/password` con cabecera `Authorization: Bearer <token>`. Maneja errores de servidor exponiendo mensajes legibles.
+2. [x] **`auth/AuthProvider.tsx` (3 tests):**
+   - `login(identifier, password)`: convierte carnet sin `@` al email sintético `{carnet}@eval360.invalid` vía `carnetToEmail()`. Mantiene correos estándar intactos.
+   - Derivación automática de `role` (`'admin' | 'participant'`) y bandera `mustChangePassword` desde `user.app_metadata`.
+   - `logout()`: desconecta la sesión en Supabase y limpia el estado local a anónimo.
+   - `refreshSession()`: refresca el token JWT tras cambiar la contraseña para sincronizar la bandera en el frontend.
+3. [x] **`auth/guards.tsx` (8 tests):**
+   - `RequireAuth`: muestra indicador de carga mientras verifica la sesión; redirige a `/login` si no hay sesión activa.
+   - `RequirePasswordChanged`: intercepta a usuarios con `mustChangePassword: true` y redirige forzosamente a `/cambiar-contrasena`.
+   - `RequireAdmin`: restringe rutas administrativas y redirige a participantes hacia `/equipo`.
+   - `RequireParticipant`: previene acceso de administradores a vistas exclusivas de participantes redirigiéndolos a `/admin`.
+4. [x] **`pages/Login.tsx` (3 tests):**
+   - Formulario accesible y responsive adaptado a pantallas móviles desde 360 px.
+   - Manejo de estados de carga y banner de error ante credenciales incorrectas.
+   - Redirección inteligente post-login: a `/cambiar-contrasena` si debe cambiar contraseña, a `/admin` si es administrador, o a `/equipo` si es participante.
+5. [x] **`pages/ChangePassword.tsx` (4 tests):**
+   - Explicación clara de seguridad sobre el cambio de credenciales temporales.
+   - Validación en tiempo de envío contra `newPasswordSchema` (mínimo 8 caracteres, al menos una letra y un dígito).
+   - Comprobación de coincidencia de contraseñas.
+   - Comunicación con la API y refresco de sesión; maneja mensajes de rechazo de la API (ej. contraseña idéntica a la temporal).
+6. [x] **`App.tsx` (5 tests de integración):**
+   - Flujo integral de rutas validado:
+     - Anónimo en `/` -> `/login`.
+     - Participante con contraseña temporal pendiente -> `/cambiar-contrasena`.
+     - Participante con contraseña actualizada -> `/equipo`.
+     - Participante intentando acceder a `/admin` -> redirigido a `/equipo`.
+     - Administrador -> `/admin`.
+     - Logout funcional.
+
+---
+
+## 4. Detalle de Fase 4 (Criterios y Cobertura Verificada)
 
 ### Criterios de Aceptación (§H Fase 4, §G1, §G2)
 
