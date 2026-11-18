@@ -35,11 +35,59 @@ interface MockAuthUser {
   app_metadata: Record<string, unknown>;
 }
 
+const MOCK_RESULTS_ROW = {
+  participant_id: 'part-uuid-1',
+  carnet: '20245138',
+  full_name: 'Armando José Soto',
+  team_name: '1',
+  received_count: 1,
+  avg_c1: 1,
+  avg_c2: 2,
+  avg_c3: 3,
+  avg_c4: 4,
+  avg_c5: 5,
+  avg_c6: 5,
+  final_average: 3.33,
+};
+
+const MOCK_DETAIL_ROW = {
+  id: 'eval-uuid-1',
+  evaluator_name: 'Otro Participante',
+  evaluator_carnet: '20245139',
+  evaluated_name: 'Armando José Soto',
+  evaluated_carnet: '20245138',
+  score_1: 1,
+  score_2: 2,
+  score_3: 3,
+  score_4: 4,
+  score_5: 5,
+  score_6: 5,
+  average: 3.33,
+  submitted_at: '2026-11-18T12:00:00.000Z',
+};
+
+const MOCK_PROGRESS_ROW = {
+  participant_id: 'part-uuid-1',
+  carnet: '20245138',
+  full_name: 'Armando José Soto',
+  team_name: '1',
+  done_count: 0,
+  expected_count: 2,
+};
+
 function createMockAdminClient(initialData?: {
   participants?: MockParticipant[];
   users?: MockAuthUser[];
+  results?: Array<Record<string, unknown>>;
+  detail?: Array<Record<string, unknown>>;
+  progress?: Array<Record<string, unknown>>;
 }) {
   const teams: Array<{ id: string; name: string }> = [{ id: 'team-1', name: '1' }];
+  const views: Record<string, Array<Record<string, unknown>>> = {
+    v_results: initialData?.results ?? [MOCK_RESULTS_ROW],
+    v_evaluation_detail: initialData?.detail ?? [MOCK_DETAIL_ROW],
+    v_progress: initialData?.progress ?? [MOCK_PROGRESS_ROW],
+  };
   const participants: MockParticipant[] = initialData?.participants
     ? [...initialData.participants]
     : [];
@@ -122,6 +170,11 @@ function createMockAdminClient(initialData?: {
       },
     },
     from: (table: string) => {
+      if (table in views) {
+        return {
+          select: () => Promise.resolve({ data: views[table], error: null }),
+        };
+      }
       if (table === 'teams') {
         return {
           select: () => Promise.resolve({ data: teams, error: null }),
@@ -206,6 +259,24 @@ describe('Admin routes (/api/admin)', () => {
 
     const res = await request(app)
       .post('/api/admin/import')
+      .set('Authorization', 'Bearer valid-participant-jwt');
+    expect(res.status).toBe(403);
+  });
+
+  it('GET /api/admin/export responde 401 si no hay token', async () => {
+    const supabase = createMockAdminClient();
+    const app = createApp({ supabaseAdmin: supabase, env: testEnv });
+
+    const res = await request(app).get('/api/admin/export');
+    expect(res.status).toBe(401);
+  });
+
+  it('GET /api/admin/export responde 403 si el rol no es admin', async () => {
+    const supabase = createMockAdminClient();
+    const app = createApp({ supabaseAdmin: supabase, env: testEnv });
+
+    const res = await request(app)
+      .get('/api/admin/export')
       .set('Authorization', 'Bearer valid-participant-jwt');
     expect(res.status).toBe(403);
   });
@@ -309,5 +380,30 @@ describe('Admin routes (/api/admin)', () => {
       role: 'participant',
       must_change_password: true,
     });
+  });
+
+  it('GET /api/admin/export devuelve el .xlsx con cabeceras y cuerpo no vacío', async () => {
+    const supabase = createMockAdminClient();
+    const app = createApp({ supabaseAdmin: supabase, env: testEnv });
+
+    const res = await request(app)
+      .get('/api/admin/export')
+      .set('Authorization', 'Bearer valid-admin-jwt')
+      .buffer(true)
+      .parse((response, callback) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (chunk: Buffer) => chunks.push(chunk));
+        response.on('end', () => callback(null, Buffer.concat(chunks)));
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain(
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    expect(res.headers['content-disposition']).toContain('resultados-360.xlsx');
+
+    const body = res.body as Buffer;
+    expect(Buffer.isBuffer(body)).toBe(true);
+    expect(body.length).toBeGreaterThan(0);
   });
 });
