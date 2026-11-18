@@ -6,19 +6,20 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 
 ## 1. Resumen Ejecutivo y Estado Actual
 
-- **Rama actual:** `fase/8-resultados-export`
-- **Fase en curso:** **Fase 8 — Resultados y exportación** (COMPLETADA, revisada y lista para merge)
-- **Siguiente fase:** **Fase 9 — Endurecimiento y QA** (Rama sugerida: `fase/9-endurecimiento-qa`)
+- **Rama actual:** `fase/9-endurecimiento-qa`
+- **Fase en curso:** **Fase 9 — Endurecimiento y QA** (COMPLETADA, revisada y lista para merge)
+- **Siguiente fase:** **Fase 10 — Despliegue** (Render + Supabase prod; rama sugerida `fase/10-despliegue`)
 - **Orquestador actual:** DeepSeek V4.1 Flash High (OpenCode Main Developer Agent)
 - **Subagentes configurados:** Coder (DeepSeek V4.1 Flash / Default), Reviewer (DeepSeek V4.1 Flash / Default).
 - **Entorno verificado:**
   - Windows + PowerShell / Cygwin bash (`npm.cmd` / `npx.cmd`).
   - Pruebas vitest en `apps/web`: 100/100 superadas (17 suites).
-  - Pruebas vitest en `apps/api`: 42/42 superadas (8 suites: env, health, cors, auth, me, importer, admin, exporter).
+  - Pruebas vitest en `apps/api`: 42/42 unitarias + **15/15 de integración** (`test/integration/attacks.test.ts` con JWT reales contra el stack local; se omiten sin `SUPABASE_*`).
   - Pruebas vitest en `packages/shared`: 30/30 superadas (4 suites).
-  - Total pruebas unitarias/integración en el monorepo: **172/172 PASS**.
+  - Total unitario: **172/172 PASS**; integración de ataques §E: **15/15 PASS**.
   - Pruebas pgTAP (`npm run test:db`): **60/60 PASS** (rls 37 + results 23) contra Supabase local (PostgreSQL 17).
   - Verificación global: `typecheck`, `lint` (eslint + prettier) y `test` en verde (`npm run verify` → EXIT=0).
+  - `npm audit`: corregidas no breaking (`@remix-run/router` XSS, `minimatch` DoS); restantes requieren cambios mayores (ver NOTAS de Fase 9).
   - Build de frontend: `vite build` genera paquete optimizado en `apps/web/dist` sin errores.
   - Docker: `docker build -f apps/api/Dockerfile .` compila con éxito y el contenedor responde `GET /health` -> 200 `{"status":"ok"}`.
   - Supabase local en Docker (PostgreSQL 17.11): 37/37 pgTAP tests PASS.
@@ -38,7 +39,8 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 | **5**  | Web: autenticación             | **Completada** | Merge `50538e6` a `main` | 25 tests vitest (guards, auth, login, change-pwd, app) |
 | **6**  | Web: administración            | **Completada** | Merge `ac03569` a `main` | 56 tests web (Teams, Participants, Import, rutas admin) |
 | **7**  | Web: evaluación                | **Completada** | Merge `aaed5ff` a `main` | 81 tests web (ScoreSelector, Teammates, EvaluationForm) |
-| **8**  | Resultados y exportación       | **Completada** | Rama `fase/8-resultados-export` | 172 tests + 60 pgTAP (vistas y Excel) |
+| **8**  | Resultados y exportación       | **Completada** | Merge `c5174b3` a `main` | 172 tests + 60 pgTAP (vistas y Excel) |
+| **9**  | Endurecimiento y QA            | **Completada** | Rama `fase/9-endurecimiento-qa` | 15 tests de integración (ataques §E) + README |
 | **7**  | Web: evaluación                | Pendiente      | —                        | Formulario 360°, 6 criterios                           |
 | **8**  | Resultados y exportación       | Pendiente      | —                        | Vistas SQL + exportador Excel                          |
 | **9**  | Endurecimiento y QA            | Pendiente      | —                        | Checklist de ataques e integración                     |
@@ -80,6 +82,29 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
      - Participante intentando acceder a `/admin` -> redirigido a `/equipo`.
      - Administrador -> `/admin`.
      - Logout funcional.
+
+---
+
+## 3.e Detalle de Fase 9 (Criterios y Cobertura Verificada)
+
+### Criterios de Aceptación (§H Fase 9, §E)
+
+1. [x] **`apps/api/test/integration/attacks.test.ts` (15 tests):**
+   - Checklist de ataques de §E **end-to-end** con JWT reales (supabase-js contra el stack local): `evaluator_id` ajeno (`42501`), evaluado de otro equipo (`23503`), `team_id` falso (`23503`), autoevaluación (`23514`), duplicado (`23505`), UPDATE/DELETE (`42501`), puntajes 0/6/nulo (`23514`/`23502`), lectura de evaluaciones ajenas (0 filas / solo propias), evaluar con `must_change_password` (`42501`) y lectura de datos personales de compañeros (solo la fila propia; la RPC solo expone `id, full_name, already_evaluated`).
+   - Caso legítimo: P1→P2 con 6 puntajes → `average = 4.00`.
+   - Limpieza verificada en `afterAll` (evaluations → participants → teams → auth.users, comprobando errores) y omisión limpia sin `SUPABASE_*` (no rompe `verify`).
+2. [x] **`supabase/config.toml` (fix bloqueante):**
+   - `[auth.email] enable_signup = true` habilita el proveedor de email (`GOTRUE_EXTERNAL_EMAIL_ENABLED`), necesario para el login con contraseña; antes, con `false`, ningún participante podía autenticarse en local.
+   - El **autorregistro sigue deshabilitado** vía `[auth] enable_signup = false` (`GOTRUE_DISABLE_SIGNUP=true`), conforme a §E. Verificado por el revisor con `docker inspect`.
+3. [x] **`README.md`**: requisitos, variables de entorno (sin valores reales), arranque local, scripts (`verify`, `test:db`, `test:int`), flujo operativo y despliegue (§J).
+4. [x] **`docs/qa-checklist.md`**: los 11 ataques de §E mapeados a pgTAP, integración y humo de Fase 10.
+5. [x] **`npm audit`**: corregidas sin breaking (`@remix-run/router` XSS alto, `minimatch` DoS); sin upgrades mayores de dependencias de producción.
+
+### Revisión independiente
+
+- **Veredicto del Reviewer:** `aprobado` (sin bloqueantes). Aplicó la metodología OWASP; `verify` EXIT=0, `test:int` 15/15, `test:db` PASS; sin secretos ni PII versionados.
+- Menores corregidos por el orquestador: `RUN_ID` sin colisión (aleatorio) y `afterAll` que verifica los errores de limpieza.
+- Vulnerabilidades restantes (no corregidas, requieren cambio mayor/`--force`, anotadas): `zod` (high, dev/transitiva), `react-router-dom` (moderate), `vitest`/`vite`/`tsx`/`esbuild` (dev), `uuid` vía `exceljs`, `@supabase/auth-js` (low), `qs` vía `express` (pin exacto). No afectan al runtime de producción del entregable actual; revisar antes del despliegue.
 
 ---
 
@@ -306,12 +331,13 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 
 ---
 
-## 5. Próximos Pasos (Fase 9 — Endurecimiento y QA)
+## 5. Próximos Pasos (Fase 10 — Despliegue)
 
-1. Merge de `fase/8-resultados-export` a `main`.
-2. Crear rama `fase/9-endurecimiento-qa`.
-3. Automatizar la checklist de ataques de §E en `apps/api/test/integration/attacks.test.ts` con JWT reales (supabase-js contra el stack local).
-4. Revisión OWASP (`owasp-web` / `owasp-api`), `npm audit`.
-5. README con pasos de operación (importar → evaluar → tabular → exportar).
+1. Merge de `fase/9-endurecimiento-qa` a `main`.
+2. Crear rama `fase/10-despliegue`.
+3. `render.yaml` (Blueprint: Static Site + Web Service Docker) según §J.
+4. `.env.example` con todas las variables documentadas.
+5. Configuración de Supabase prod (Auth signups OFF, Site URL, migraciones `db push`) y seed del admin.
+6. Humo post-deploy (*manual*): `/health`, login, cambio de contraseña, una evaluación, export.
 
-> Tras la Fase 9 queda la Fase 10 (despliegue en Render + Supabase prod, `render.yaml`).
+> El código funcional está completo (fases 0–9). Tras la Fase 10, el ciclo importar → evaluar → tabular → exportar queda operativo sin pasos manuales en Excel.
