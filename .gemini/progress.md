@@ -1,6 +1,6 @@
 # Progreso del Proyecto — Sistema de Evaluación 360° (Reto SAE 2026)
 
-Documento vivo de progreso y transferencias (*handoffs*) entre agentes orquestadores.
+Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestadores.
 
 ---
 
@@ -26,25 +26,26 @@ Documento vivo de progreso y transferencias (*handoffs*) entre agentes orquestad
 
 ## 2. Mapa de Fases (según PLAN.md §H)
 
-| Fase | Nombre | Estado | Commit / Rama | Verificación |
-|---|---|---|---|---|
-| **0** | Monorepo y tooling | **Completada** | Merge `77f7524` a `main` | `verify` en verde (web, api, shared) |
-| **1** | Esquema, RLS y pruebas de BD | **Completada** | Merge `e1a100d` a `main` | `supabase test db` (37/37 PASS) + review verificado |
-| **2** | Paquete shared | Pendiente | — | vitest en `packages/shared` |
-| **3** | API base + seed admin + Docker | Pendiente | — | supertest + Dockerfile build |
-| **4** | Importación y cuentas | Pendiente | — | Importer con fixtures anonimizadas |
-| **5** | Web: autenticación | Pendiente | — | React + Supabase Auth + Guards |
-| **6** | Web: administración | Pendiente | — | Dashboard, Teams, Import UI |
-| **7** | Web: evaluación | Pendiente | — | Formulario 360°, 6 criterios |
-| **8** | Resultados y exportación | Pendiente | — | Vistas SQL + exportador Excel |
-| **9** | Endurecimiento y QA | Pendiente | — | Checklist de ataques e integración |
-| **10** | Despliegue | Pendiente | — | Render Blueprint + Supabase prod |
+| Fase   | Nombre                         | Estado         | Commit / Rama            | Verificación                                        |
+| ------ | ------------------------------ | -------------- | ------------------------ | --------------------------------------------------- |
+| **0**  | Monorepo y tooling             | **Completada** | Merge `77f7524` a `main` | `verify` en verde (web, api, shared)                |
+| **1**  | Esquema, RLS y pruebas de BD   | **Completada** | Merge `e1a100d` a `main` | `supabase test db` (37/37 PASS) + review verificado |
+| **2**  | Paquete shared                 | Pendiente      | —                        | vitest en `packages/shared`                         |
+| **3**  | API base + seed admin + Docker | Pendiente      | —                        | supertest + Dockerfile build                        |
+| **4**  | Importación y cuentas          | Pendiente      | —                        | Importer con fixtures anonimizadas                  |
+| **5**  | Web: autenticación             | Pendiente      | —                        | React + Supabase Auth + Guards                      |
+| **6**  | Web: administración            | Pendiente      | —                        | Dashboard, Teams, Import UI                         |
+| **7**  | Web: evaluación                | Pendiente      | —                        | Formulario 360°, 6 criterios                        |
+| **8**  | Resultados y exportación       | Pendiente      | —                        | Vistas SQL + exportador Excel                       |
+| **9**  | Endurecimiento y QA            | Pendiente      | —                        | Checklist de ataques e integración                  |
+| **10** | Despliegue                     | Pendiente      | —                        | Render Blueprint + Supabase prod                    |
 
 ---
 
 ## 3. Detalle de Fase 1 (Criterios y Cobertura Verificada)
 
 ### Criterios de Aceptación (§H Fase 1 y §E)
+
 1. [x] **0001_schema.sql**: Tablas `teams`, `participants`, `evaluations`.
    - FK compuesta `(evaluator_id, team_id)` y `(evaluated_id, team_id)` a `participants(id, team_id)` para garantizar mismo equipo de forma declarativa.
    - Restricción `CHECK (evaluator_id <> evaluated_id)` para impedir autoevaluación.
@@ -75,6 +76,7 @@ Documento vivo de progreso y transferencias (*handoffs*) entre agentes orquestad
 ---
 
 ## 5. Próximos Pasos (Fase 2 — Paquete shared)
+
 1. Merge de `fase/1-esquema-rls` a `main`.
 2. Crear rama `fase/2-shared`.
 3. TDD para `credentials.ts` (cálculo de contraseña temporal, normalización de nombres, conversión de carnet a email sintético).
