@@ -6,15 +6,18 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 
 ## 1. Resumen Ejecutivo y Estado Actual
 
-- **Rama actual:** `main` (árbol de trabajo 100% limpio)
-- **Último Commit:** `093b3e1` (Merge fase 2 a main)
-- **Fases Completadas:** **Fase 0** (Monorepo), **Fase 1** (Esquema y RLS), **Fase 2** (Paquete shared)
-- **Siguiente Fase para el Relevo:** **Fase 3 — API base + seed admin + Docker** (Rama a crear: `fase/3-api-base`)
-- **Estado de Cuota:** Handoff preparado por límite de cuota (5%).
+- **Rama actual:** `fase/3-api-base`
+- **Fase en curso:** **Fase 3 — API base + seed admin + Docker** (COMPLETADA, lista para merge)
+- **Siguiente fase:** **Fase 4 — Importación y cuentas** (Rama: `fase/4-importacion-cuentas`)
+- **Orquestador actual:** Gemini 3.8 High (Antigravity Main Developer Agent)
+- **Subagentes configurados:** Coder (`flash` / Medium), Reviewer (`flash` / Medium), Micro-tareas/Docs (`flash_lite` / Low).
 - **Entorno verificado:**
   - Windows + PowerShell / Cygwin bash (`npm.cmd` / `npx.cmd`).
-  - Pruebas vitest en `packages/shared`: 30/30 superadas (4 archivos de test).
+  - Pruebas vitest en `apps/api`: 14/14 superadas (5 suites: env, health, cors, auth, me).
+  - Pruebas vitest en `packages/shared`: 30/30 superadas (4 suites).
+  - Pruebas vitest en `apps/web`: 1/1 superada.
   - Verificación global: `typecheck`, `lint` (eslint + prettier) y `test` en verde.
+  - Docker: `docker build -f apps/api/Dockerfile .` compila con éxito y el contenedor responde `GET /health` -> 200 `{"status":"ok"}`.
   - Supabase local en Docker (PostgreSQL 17.11): 37/37 pgTAP tests PASS.
   - **Seguridad/PII:** `datos/` protegido y no versionado.
 
@@ -26,8 +29,8 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 | ------ | ------------------------------ | -------------- | ------------------------ | --------------------------------------------------- |
 | **0**  | Monorepo y tooling             | **Completada** | Merge `77f7524` a `main` | `verify` en verde (web, api, shared)                |
 | **1**  | Esquema, RLS y pruebas de BD   | **Completada** | Merge `e1a100d` a `main` | `supabase test db` (37/37 PASS) + review verificado |
-| **2**  | Paquete shared                 | **Completada** | Rama `fase/2-shared`     | vitest 30/30 PASS + typecheck + build               |
-| **3**  | API base + seed admin + Docker | Pendiente      | —                        | supertest + Dockerfile build                        |
+| **2**  | Paquete shared                 | **Completada** | Merge `093b3e1` a `main` | vitest 30/30 PASS + typecheck + build               |
+| **3**  | API base + seed admin + Docker | **Completada** | Rama `fase/3-api-base`   | supertest 14/14 PASS + Dockerfile smoke test        |
 | **4**  | Importación y cuentas          | Pendiente      | —                        | Importer con fixtures anonimizadas                  |
 | **5**  | Web: autenticación             | Pendiente      | —                        | React + Supabase Auth + Guards                      |
 | **6**  | Web: administración            | Pendiente      | —                        | Dashboard, Teams, Import UI                         |
@@ -35,6 +38,39 @@ Documento vivo de progreso y transferencias (_handoffs_) entre agentes orquestad
 | **8**  | Resultados y exportación       | Pendiente      | —                        | Vistas SQL + exportador Excel                       |
 | **9**  | Endurecimiento y QA            | Pendiente      | —                        | Checklist de ataques e integración                  |
 | **10** | Despliegue                     | Pendiente      | —                        | Render Blueprint + Supabase prod                    |
+
+---
+
+## 3. Detalle de Fase 3 (Criterios y Cobertura Verificada)
+
+### Criterios de Aceptación (§H Fase 3, §C, §E, §J)
+
+1. [x] **`env.ts` & `env.test.ts` (3 tests):**
+   - Validación Zod estricta de variables de entorno del servidor.
+   - Requiere `SUPABASE_URL` (URL válida) y `SUPABASE_SERVICE_ROLE_KEY`.
+   - Valores por defecto para `PORT` (10000), `CORS_ORIGIN` y `AUTH_EMAIL_DOMAIN` (`eval360.invalid`).
+2. [x] **`auth.ts` & `auth.test.ts` (4 tests):**
+   - Middleware `requireUser`: valida formato `Bearer <token>` y verifica JWT con `supabaseAdmin.auth.getUser()`. Responde 401 sin token o con token inválido/expirado.
+   - Middleware `requireAdmin`: verifica `app_metadata.role === 'admin'`. Responde 403 para usuarios con rol `participant`.
+   - Inyección de dependencias (`createApp({ supabaseAdmin, env })`) permitiendo testing unitario sin dependencias externas.
+3. [x] **`me.ts` & `me.test.ts` (4 tests):**
+   - Endpoint `POST /api/me/password` autenticado con `requireUser`.
+   - Valida complejidad de contraseña según `newPasswordSchema`.
+   - Si el usuario es un participante, consulta sus datos y calcula su contraseña temporal con `tempPassword()`. Rechaza con 400 si la nueva contraseña es idéntica a la temporal.
+   - En caso de éxito, actualiza con `supabaseAdmin.auth.admin.updateUserById` limpiando `must_change_password: false`.
+4. [x] **CORS y Seguridad HTTP (`cors.test.ts`):**
+   - `helmet` integrado para endurecimiento de cabeceras HTTP.
+   - CORS configurado para admitir únicamente el origen autorizado en `CORS_ORIGIN`.
+   - Rate limiting con `express-rate-limit` (100 peticiones / 15 min en `/api/*`).
+   - Manejador global de errores en formato JSON `{ error: { code, message } }` sin exponer stack traces.
+5. [x] **`seed-admin.ts` (`npm run seed:admin`):**
+   - Script idempotente para inicializar el administrador en Supabase Auth desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
+   - Si el usuario existe, actualiza credenciales; si no existe, lo crea con `role: 'admin'` y `must_change_password: false`.
+6. [x] **`Dockerfile` multi-stage & verificación en contenedor:**
+   - Multi-stage build con `node:22-alpine` (builder y runner).
+   - Genera imagen ligera solo con código compilado y dependencias de producción (`npm ci --omit=dev`).
+   - Ejecución bajo usuario sin privilegios `USER node` y `EXPOSE 10000`.
+   - Verificado ejecutando contenedor localmente: `curl http://localhost:10000/health` -> `{"status":"ok"}`.
 
 ---
 
