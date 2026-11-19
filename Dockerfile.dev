@@ -1,0 +1,28 @@
+# Imagen de DESARROLLO (hot reload) para el monorepo Evaluación 360°.
+# No es la imagen de producción: esa vive en apps/api/Dockerfile.
+#
+# Construye una única imagen compartida por los servicios `shared`, `api`,
+# `web` y `seed` de docker-compose.yml. Instala todas las dependencias del
+# monorepo y compila packages/shared (api y web importan su dist/).
+
+FROM node:22-alpine
+
+WORKDIR /app
+
+# Manifiestos del monorepo (npm workspaces). npm ci necesita TODOS los
+# package.json de los workspaces para resolver el árbol de dependencias.
+COPY package*.json ./
+COPY packages/shared/package.json ./packages/shared/
+COPY apps/api/package.json ./apps/api/
+COPY apps/web/package.json ./apps/web/
+
+RUN npm ci
+
+# Código fuente (node_modules/dist/.env quedan fuera vía .dockerignore).
+COPY . .
+
+# Compilar shared: api y web consumen @app360/shared desde su dist/.
+RUN npm run build -w packages/shared
+
+# Por defecto arranca la API; docker-compose sobreescribe el comando.
+CMD ["npm", "run", "dev", "-w", "apps/api"]

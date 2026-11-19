@@ -1,0 +1,90 @@
+# docker-compose.yml — entorno de desarrollo local con hot reload.
+#
+# Levanta la API (3001) y la Web (5173) desde el monorepo, más un watcher de
+# packages/shared. Supabase NO se levanta aquí: se usa aparte.
+#
+#   Supabase local:  npx supabase start      -> API/Kong en 127.0.0.1:54321
+#   Supabase cloud:  basta con la URL del proyecto en .env (como está ahora)
+#
+# Comandos habituales:
+#   docker compose up --build                       # shared + api + web
+#   docker compose logs -f api                      # seguir logs
+#   docker compose --profile tools run --rm seed    # crear/actualizar el admin
+#   docker compose down                             # detener
+#   docker compose down -v                          # detener y borrar volúmenes (node_modules)
+#
+# IMPORTANTE si usas Supabase LOCAL (en .env):
+#   SUPABASE_URL=http://host.docker.internal:54321   # lo usa el contenedor api
+#   VITE_SUPABASE_URL=http://localhost:54321         # lo usa el navegador
+# Con Supabase cloud ambas son la misma URL https://<ref>.supabase.co.
+
+name: app360
+
+# Configuración común (imagen, montajes, red). El entorno se define por servicio.
+x-app: &app
+  image: app360-dev
+  build:
+    context: .
+    dockerfile: Dockerfile.dev
+  working_dir: /app
+  volumes:
+    # Código del repo montado para hot reload.
+    - .:/app
+    # node_modules vive en la imagen: se tapa con volúmenes para que el
+    # node_modules del host (binarios de Windows) no lo pise.
+    - nm_root:/app/node_modules
+    - nm_api:/app/apps/api/node_modules
+    - nm_web:/app/apps/web/node_modules
+    - nm_shared:/app/packages/shared/node_modules
+  extra_hosts:
+    # Permite alcanzar Supabase desde el contenedor en Windows/macOS/Linux.
+    - 'host.docker.internal:host-gateway'
+
+services:
+  # Compila packages/shared en modo watch (api y web importan su dist/).
+  shared:
+    <<: *app
+    command: npm run build -w packages/shared -- --watch
+
+  api:
+    <<: *app
+    env_file:
+      - .env
+    # Compila shared por si el watcher aún no ha escrito dist/ y arranca Express.
+    command: sh -c "npm run build -w packages/shared && npm run dev -w apps/api"
+    environment:
+      PORT: '3001'
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+    ports:
+      - '3001:3001'
+    depends_on:
+      - shared
+
+  web:
+    <<: *app
+    # Solo variables públicas: la service_role nunca entra a este contenedor.
+    environment:
+      VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:?Define VITE_SUPABASE_URL en .env}
+      VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:?Define VITE_SUPABASE_ANON_KEY en .env}
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
+      VITE_AUTH_EMAIL_DOMAIN: ${VITE_AUTH_EMAIL_DOMAIN:-}
+    command: sh -c "npm run build -w packages/shared && npm run dev -w apps/web -- --host 0.0.0.0 --port 5173"
+    ports:
+      - '5173:5173'
+    depends_on:
+      - shared
+
+  # Perfil "tools": no arranca con `up`.
+  #   docker compose --profile tools run --rm seed
+  seed:
+    <<: *app
+    profiles: ['tools']
+    env_file:
+      - .env
+    command: npm run seed:admin -w apps/api
+
+volumes:
+  nm_root:
+  nm_api:
+  nm_web:
+  nm_shared:

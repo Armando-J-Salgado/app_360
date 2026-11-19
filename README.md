@@ -74,6 +74,25 @@ npm run dev -w apps/web      # http://localhost:5173
 npm run dev -w apps/api      # http://localhost:3001  (GET /health → 200)
 ```
 
+### Alternativa: Docker Compose (hot reload)
+
+Levanta API + Web en contenedores leyendo el `.env` de la raíz, con lo que `VITE_SUPABASE_URL` queda
+bien cableado (evita el fallback silencioso a `localhost:54321`). Supabase se usa aparte:
+`npx supabase start` (local) o el proyecto cloud de `.env`.
+
+```bash
+docker compose up --build                       # API en :3001 y Web en :5173 (hot reload)
+docker compose --profile tools run --rm seed    # crear/actualizar el admin
+docker compose down                             # detener
+docker compose down -v                          # detener y borrar los volúmenes de node_modules
+```
+
+- El servicio `api` recibe las claves de Supabase desde `.env`; el servicio `web` solo las `VITE_*`
+  (la `service_role` nunca entra al contenedor de la web).
+- Si usas Supabase **local**, en `.env` define `SUPABASE_URL=http://host.docker.internal:54321`
+  (para el contenedor `api`) y `VITE_SUPABASE_URL=http://localhost:54321` (para el navegador).
+- Tras cambiar dependencias: `docker compose down -v && docker compose up --build`.
+
 Login de participantes: se escribe el **carnet** y la **contraseña temporal** (`CARNET` + dos letras del
 primer nombre, p. ej. `20245138Ar`); al entrar se obliga a cambiarla.
 

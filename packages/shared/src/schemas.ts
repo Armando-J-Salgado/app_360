@@ -32,8 +32,10 @@ export type ImportRow = z.infer<typeof importRowSchema>;
  */
 const scoreSchema = z
   .number({
-    required_error: 'El puntaje es obligatorio',
-    invalid_type_error: 'El puntaje debe ser un número',
+    error: (issue) =>
+      issue.input === undefined
+        ? 'El puntaje es obligatorio'
+        : 'El puntaje debe ser un número',
   })
   .int('El puntaje debe ser un número entero')
   .min(1, 'El puntaje mínimo es 1')

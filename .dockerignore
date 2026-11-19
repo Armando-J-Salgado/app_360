@@ -1,9 +1,28 @@
+# Dependencias y builds (se instalan/compilan dentro de la imagen).
 node_modules
 **/node_modules
 dist
 **/dist
-.git
-datos
+coverage
+**/coverage
+*.tsbuildinfo
+
+# Entorno y secretos: se inyectan en runtime con `env_file`/`environment`
+# de docker-compose, nunca se copian a la imagen.
 .env
 .env.*
 !.env.example
+
+# Stack local de Supabase
+supabase/.temp
+supabase/.branches
+
+# Datos personales (PII)
+datos
+
+# Git y sistema
+.git
+.gitignore
+*.log
+.DS_Store
+Thumbs.db

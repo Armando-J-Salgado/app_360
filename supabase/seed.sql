@@ -1,0 +1,20 @@
+-- Seed local de Supabase (se ejecuta al final de `supabase db reset`).
+--
+-- Este archivo está intencionalmente VACÍO: el proyecto no siembra datos por SQL
+-- desde el repo, porque el orden de carga es:
+--   1. Esquema, RLS, vistas y RPC  -> supabase/migrations/*.sql (0001, 0002, 0003).
+--   2. Administrador               -> `npm run seed:admin -w apps/api`
+--                                     (lee ADMIN_EMAIL y ADMIN_PASSWORD del entorno,
+--                                     no se persisten ni se versionan).
+--   3. Equipos y participantes     -> importación MANUAL del Excel real desde la UI
+--                                     de administración (vista previa + confirmación).
+--                                     Es idempotente, así que puede repetirse sin duplicar.
+--
+-- El paso 3 no puede automatizarse aquí: `datos/usuarios.xlsx` contiene PII
+-- (teléfonos y correos), está en .gitignore y fue purgado del historial. Nunca debe
+-- volcarse a este archivo ni versionarse.
+--
+-- Por qué existe este archivo: `supabase/config.toml` lo referencia en
+-- [db.seed] sql_paths = ["./seed.sql"]. Sin él, `supabase db reset` falla con
+-- "no files matched pattern: supabase/seed.sql" (exit code 1) y rompe la puesta en
+-- marcha local descrita en el README.
