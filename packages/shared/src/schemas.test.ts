@@ -72,9 +72,9 @@ describe('schemas module (Zod)', () => {
 
   describe('evaluationInputSchema', () => {
     const valid = {
-      evaluator_id: '11111111-1111-1111-1111-111111111111',
-      evaluated_id: '22222222-2222-2222-2222-222222222222',
-      team_id: '33333333-3333-3333-3333-333333333333',
+      evaluator_id: '11111111-1111-4111-8111-111111111111',
+      evaluated_id: '22222222-2222-4222-8222-222222222222',
+      team_id: '33333333-3333-4333-8333-333333333333',
       score_1: 5,
       score_2: 4,
       score_3: 3,
