@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { changePassword } from '../lib/api';
 
 export default function ChangePassword() {
-  const { session, role, refreshSession } = useAuth();
+  const { session, user, role, login, logout } = useAuth();
   const navigate = useNavigate();
 
   const [password, setPassword] = useState('');
@@ -39,7 +39,19 @@ export default function ChangePassword() {
     setIsSubmitting(true);
     try {
       await changePassword(password, session.access_token);
-      await refreshSession();
+
+      // La API cambia la contraseña con la service role de Supabase, y eso
+      // revoca TODAS las sesiones del usuario: el refresh token deja de ser
+      // válido y el access token pasa a responder `session_not_found`. Por eso
+      // `refreshSession()` no sirve aquí; hay que reautenticar para obtener una
+      // sesión nueva y válida, ya con must_change_password=false.
+      const { error: reauthError } = await login(user?.email ?? '', password);
+      if (reauthError) {
+        // La contraseña ya cambió y la sesión quedó invalidada: forzamos re-login.
+        await logout();
+        navigate('/login', { replace: true });
+        return;
+      }
 
       if (role === 'admin') {
         navigate('/admin', { replace: true });

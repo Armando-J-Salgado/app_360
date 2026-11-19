@@ -95,11 +95,27 @@ export function AuthProvider({ children, client }: AuthProviderProps) {
   };
 
   const logout = async () => {
-    await supabaseClient.auth.signOut();
-    setSession(null);
-    setUser(null);
+    try {
+      await supabaseClient.auth.signOut();
+    } catch (err) {
+      // Aunque el cierre de sesión en el servidor falle (p. ej. token ya
+      // invalidado), siempre limpiamos el estado local para no dejar al
+      // usuario atascado con una sesión muerta.
+      console.error('Error cerrando sesión:', err);
+    } finally {
+      setSession(null);
+      setUser(null);
+    }
   };
 
+  /**
+   * Refresca el token y sincroniza el usuario con el servidor (útil cuando un
+   * administrador cambia metadatos de `app_metadata`).
+   *
+   * NOTA: no sirve tras cambiar la contraseña desde `/api/me/password`, porque
+   * la API la cambia con la service role y Supabase revoca todas las sesiones.
+   * Para ese caso hay que reautenticar con `login(email, nuevaContraseña)`.
+   */
   const refreshSession = async () => {
     try {
       const { data } = await supabaseClient.auth.refreshSession();

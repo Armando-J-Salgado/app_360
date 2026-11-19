@@ -21,8 +21,8 @@ function renderChangePassword(authOverrides: Partial<AuthContextType> = {}) {
     loading: false,
     role: 'participant',
     mustChangePassword: true,
-    login: vi.fn(),
-    logout: vi.fn(),
+    login: vi.fn().mockResolvedValue({ error: null }),
+    logout: vi.fn().mockResolvedValue(undefined),
     refreshSession: vi.fn().mockResolvedValue(undefined),
     ...authOverrides,
   };
@@ -34,6 +34,7 @@ function renderChangePassword(authOverrides: Partial<AuthContextType> = {}) {
           <Route path="/cambiar-contrasena" element={<ChangePassword />} />
           <Route path="/equipo" element={<div>Ruta Equipo</div>} />
           <Route path="/admin" element={<div>Ruta Admin</div>} />
+          <Route path="/login" element={<div>Ruta Login</div>} />
         </Routes>
       </MemoryRouter>
     </AuthContext.Provider>
@@ -100,11 +101,11 @@ describe('ChangePassword Page', () => {
     });
   });
 
-  it('actualiza con éxito, refresca la sesión y redirige según el rol', async () => {
+  it('actualiza con éxito, reautentica con la nueva contraseña y redirige según el rol', async () => {
     vi.mocked(api.changePassword).mockResolvedValueOnce({ message: 'Ok' });
-    const refreshSessionMock = vi.fn().mockResolvedValue(undefined);
+    const loginMock = vi.fn().mockResolvedValue({ error: null });
 
-    renderChangePassword({ refreshSession: refreshSessionMock, role: 'participant' });
+    renderChangePassword({ login: loginMock, role: 'participant' });
 
     fireEvent.change(screen.getByLabelText(/^nueva contraseña/i), {
       target: { value: 'MiNuevaPassSegura2026!' },
@@ -116,8 +117,31 @@ describe('ChangePassword Page', () => {
 
     await waitFor(() => {
       expect(api.changePassword).toHaveBeenCalledWith('MiNuevaPassSegura2026!', 'fake-jwt');
-      expect(refreshSessionMock).toHaveBeenCalled();
+      // La API revoca las sesiones al cambiar la contraseña, así que hay que
+      // reautenticar (no basta con refreshSession).
+      expect(loginMock).toHaveBeenCalledWith('20245138@eval360.invalid', 'MiNuevaPassSegura2026!');
       expect(screen.getByText('Ruta Equipo')).toBeInTheDocument();
+    });
+  });
+
+  it('si la reautenticación falla, cierra la sesión y envía a /login', async () => {
+    vi.mocked(api.changePassword).mockResolvedValueOnce({ message: 'Ok' });
+    const loginMock = vi.fn().mockResolvedValue({ error: new Error('sesión revocada') });
+    const logoutMock = vi.fn().mockResolvedValue(undefined);
+
+    renderChangePassword({ login: loginMock, logout: logoutMock });
+
+    fireEvent.change(screen.getByLabelText(/^nueva contraseña/i), {
+      target: { value: 'MiNuevaPassSegura2026!' },
+    });
+    fireEvent.change(screen.getByLabelText(/confirmar/i), {
+      target: { value: 'MiNuevaPassSegura2026!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /actualizar contraseña/i }));
+
+    await waitFor(() => {
+      expect(logoutMock).toHaveBeenCalled();
+      expect(screen.getByText('Ruta Login')).toBeInTheDocument();
     });
   });
 });

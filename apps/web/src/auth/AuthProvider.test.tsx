@@ -145,4 +145,24 @@ describe('AuthProvider', () => {
       expect(screen.getByTestId('role')).toHaveTextContent('none');
     });
   });
+
+  it('logout limpia el estado local aunque signOut falle (sesión ya invalidada)', async () => {
+    const mockSupabase = createMockSupabase();
+    render(
+      <AuthProvider client={mockSupabase}>
+        <TestConsumer />
+      </AuthProvider>
+    );
+
+    screen.getByText('Login Carnet').click();
+    await waitFor(() => expect(screen.getByTestId('user')).not.toHaveTextContent('anon'));
+
+    vi.mocked(mockSupabase.auth.signOut).mockRejectedValueOnce(new Error('session not found'));
+    screen.getByText('Logout').click();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('user')).toHaveTextContent('anon');
+      expect(screen.getByTestId('role')).toHaveTextContent('none');
+    });
+  });
 });
