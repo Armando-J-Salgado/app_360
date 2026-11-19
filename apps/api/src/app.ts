@@ -14,6 +14,26 @@ export interface AppOptions {
   env?: Partial<Env>;
 }
 
+/**
+ * Normaliza un origen para compararlo con el header `Origin` del navegador.
+ * Elimina espacios y barras finales: el navegador nunca envía `Origin` con `/`,
+ * por lo que un `CORS_ORIGIN` como `https://web.example.com/` nunca coincidiría.
+ */
+export function normalizeOrigin(value: string): string {
+  return value.trim().replace(/\/+$/, '');
+}
+
+/**
+ * Admite uno o varios orígenes separados por comas, tolerando espacios y
+ * barras finales (p. ej. `https://a.example.com/, https://b.example.com`).
+ */
+export function parseAllowedOrigins(value: string): string[] {
+  return value
+    .split(',')
+    .map(normalizeOrigin)
+    .filter((origin) => origin.length > 0);
+}
+
 export function createApp(options: AppOptions = {}): Express {
   const defaultTestEnv: Env = {
     PORT: 10000,
@@ -38,12 +58,12 @@ export function createApp(options: AppOptions = {}): Express {
   // Seguridad básica de cabeceras HTTP
   app.use(helmet());
 
-  // Configuración de CORS restringido
-  const allowedOrigin = currentEnv.CORS_ORIGIN;
+  // Configuración de CORS restringido (normaliza barras finales y admite varios orígenes)
+  const allowedOrigins = parseAllowedOrigins(currentEnv.CORS_ORIGIN);
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || origin === allowedOrigin) {
+        if (!origin || allowedOrigins.includes(normalizeOrigin(origin))) {
           callback(null, true);
         } else {
           callback(null, false);
