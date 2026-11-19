@@ -51,7 +51,8 @@ describe('CORS configuration', () => {
     const app = createApp({
       env: {
         ...dummyEnv,
-        CORS_ORIGIN: ' https://eval360-web.onrender.com/ , https://eval360-web-staging.onrender.com ',
+        CORS_ORIGIN:
+          ' https://eval360-web.onrender.com/ , https://eval360-web-staging.onrender.com ',
       },
     });
 
