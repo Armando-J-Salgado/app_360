@@ -49,7 +49,7 @@ describe('lib/api', () => {
         'Content-Type': 'application/json',
         Authorization: 'Bearer test-jwt',
       },
-      body: JSON.stringify({ password: 'NuevaPass123!' }),
+      body: JSON.stringify({ newPassword: 'NuevaPass123!' }),
     });
     expect(res).toEqual({ message: 'Contraseña actualizada' });
   });

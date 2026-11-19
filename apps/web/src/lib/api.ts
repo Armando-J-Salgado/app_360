@@ -16,7 +16,8 @@ export async function changePassword(
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ password: newPassword }),
+    // El contrato de la API (POST /api/me/password) espera el campo `newPassword`.
+    body: JSON.stringify({ newPassword }),
   });
 
   const data = (await res.json().catch(() => ({}))) as ApiErrorPayload;
